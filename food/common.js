@@ -231,8 +231,17 @@
   J.errs = [];
   window.addEventListener('error', (ev) => { J.errs.push({ t: new Date().toISOString(), m: String(ev.message || '').slice(0, 200), s: String(ev.filename || '').split('/').pop() + ':' + (ev.lineno || '') }); J.errs = J.errs.slice(-6); });
   window.addEventListener('unhandledrejection', (ev) => { const r = ev.reason; J.errs.push({ t: new Date().toISOString(), m: String((r && r.message) || r || '').slice(0, 200) }); J.errs = J.errs.slice(-6); });
-  J.appVersion = null;
-  fetch('manifest.json', { cache: 'no-store' }).then((r) => r.json()).then((m) => { J.appVersion = m.web; }).catch(() => {});
+  J.BUILD = 202612112233; // remplacé automatiquement à la publication
+  J.appVersion = J.BUILD || null;
+  fetch('manifest.json', { cache: 'no-store' }).then((r) => r.json()).then((m) => { if (!J.appVersion) J.appVersion = m.web; }).catch(() => {});
+  // Quand on revient dans l'appli : si une version plus récente a été téléchargée, on recharge (sauf saisie en cours)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !J.BUILD) return;
+    fetch('manifest.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((m) => {
+      const busy = document.getElementById('pwov') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+      if (m.web > J.BUILD && !busy) location.reload();
+    }).catch(() => {});
+  });
   J.verLabel = () => { const v = String(J.appVersion || ''); return v.length === 12 ? v.slice(6, 8) + '/' + v.slice(4, 6) + ' ' + v.slice(8, 10) + 'h' + v.slice(10, 12) : v; };
   J.ding = () => { try { navigator.vibrate && navigator.vibrate([250, 120, 250]); const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.25, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.9); o.start(); o.stop(a.currentTime + 0.9); } catch (e) {} };
   J.KIND = { bug: 'Bug de l’application', payment: 'Paiement', order: 'Ma commande', other: 'Autre' };

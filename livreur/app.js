@@ -174,6 +174,7 @@
       '<p style="text-align:center;font-size:14px;line-height:1.5;margin:10px 4px 0">' + txt + '</p>' + (o.pay_switched && o.payment_ref ? '<p class="muted" style="text-align:center;font-size:12.5px;margin:6px 0 0">Référence : ' + e(o.payment_ref) + '</p>' : '') +
       '<div class="acts" style="margin-top:18px"><button class="btn btn-done" data-act="alertOk" style="flex:1">J’ai compris</button></div></div>';
   }
+  if (!window.qrcode) { const sc = document.createElement('script'); sc.src = 'vendor/qrcode.js'; sc.onload = () => { if (S.sheet) render(); }; document.head.appendChild(sc); }
   function vPaySheet(o) {
     const st = S.st || {}, okW = st.pay_wave && st.wave_link, okO = st.pay_om && st.om_link;
     const cancelBtn = '<button class="btn btn-o" data-act="closeSheet" style="background:#fff;border:1px solid var(--line2)">Fermer</button>';
