@@ -1,0 +1,62 @@
+.authwrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:30px 16px;background:radial-gradient(120% 100% at 50% -10%,#2a1f18,#181310 60%);color:#fff}
+.authcard{width:400px;max-width:100%;background:#fff;color:var(--ink);border-radius:24px;padding:30px 26px}
+.authcard .btn{width:100%}
+.authlogo{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:20px}
+.authlogo img{width:56px;height:56px;border-radius:16px;object-fit:cover}.authlogo b{font:800 20px 'Sora'}
+.afield{background:#fff;border:1px solid var(--line2);border-radius:13px;padding:13px 14px;display:flex;align-items:center;gap:10px;margin-bottom:11px}
+.afield i{font-size:19px;color:var(--taupe)}.afield input{border:none;outline:none;flex:1;font:600 14px 'Manrope';background:none}
+.ocol{flex-direction:column;align-items:stretch;gap:10px}
+.orow1,.orow2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.items a{color:var(--gold-d);font-weight:700;cursor:pointer;text-decoration:underline}
+.ocard .items .dt{margin-top:4px}
+.pthumb{overflow:hidden}
+.mobonly{display:none}
+.mfield select{width:100%;border:1px solid var(--line2);border-radius:10px;padding:11px 12px;font:600 13.5px 'Manrope';background:#fff}
+.side .me .mini{flex:none}
+/* mobile */
+@media(max-width:640px){
+.admin{flex-direction:column}
+.side{width:100%;height:auto;position:sticky;top:0;z-index:30;padding:8px 10px;flex-direction:row;align-items:center;gap:8px}
+.brand{padding:0;font-size:0;gap:0;flex:none}
+.brand img{width:34px;height:34px;border-radius:10px}
+.nav{flex-direction:row;overflow-x:auto;overflow-y:hidden;gap:4px;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav .lbl{display:none}
+.nav a,.nav button{width:auto;white-space:nowrap;padding:9px 11px;font-size:12.5px;gap:7px;flex:none}
+.nav a i,.nav button i{font-size:16px}
+.nav a .cnt,.nav button .cnt{margin-left:4px}
+.side .me{display:none}
+.mobonly{display:flex}
+.topbar{position:static;padding:12px 14px;gap:10px;flex-wrap:wrap}
+.topbar h1{font-size:19px}
+.live{padding:6px 11px;font-size:11.5px}
+.tbtn{padding:8px 11px;font-size:12px}
+.content{padding:14px 14px 50px}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{padding:13px}
+.kpi .k{font-size:19px;white-space:nowrap}
+.kpi .lb{font-size:10.5px}
+.panel{padding:14px;overflow-x:auto}
+.panel .ph{flex-wrap:wrap;gap:10px}
+.grid2{grid-template-columns:1fr}
+table{min-width:560px}
+.ocard{flex-wrap:wrap;gap:8px 10px;padding:12px}
+.ocard .oid{width:auto}
+.ocard .items{flex:1 1 100%;order:5}
+.bars{gap:6px;height:160px}
+.frow{flex-wrap:wrap}
+.slidecard{flex-wrap:wrap}
+.slidethumb{width:100%;height:140px}
+.slideacts{flex-direction:row}
+.modalcard{top:auto;bottom:0;left:0;right:0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding:20px 16px;transform:translateY(100%)}
+.modalcard.show{transform:translateY(0)}
+.mrow2{grid-template-columns:1fr}
+.toast{left:14px;right:14px;transform:none;justify-content:center;bottom:18px}
+}
+
+.ocol>*{min-width:0;max-width:100%}
+.ocard.ocol .items{flex:none;width:100%;order:0}
+.ocard .items .dt{white-space:normal}
+.utable{min-width:0!important}
+.utable td:last-child{width:1%;white-space:nowrap}
+@media(max-width:640px){.utable .inp{max-width:150px;font-size:12.5px;padding:8px}.orow2>div{margin-left:0!important}}

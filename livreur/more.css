@@ -1,0 +1,21 @@
+body{background:var(--paper);padding:0;display:block;min-height:0}
+.app-scr{max-width:560px;margin:0 auto}
+.app-scr .scr{min-height:100vh;height:auto;border-radius:0;display:block;overflow:visible;background:var(--paper)}
+.hd{padding:16px 16px 12px}
+.hd .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip{padding:0 16px 12px}
+.stat .v{font-size:17px;white-space:nowrap}
+.lmap{height:200px;margin:0 16px 14px;z-index:1}
+.body{overflow:visible;padding:0 16px 40px}
+.app-scr .ov{position:fixed;border-radius:0}
+.app-scr .sheet{position:fixed;border-radius:26px 26px 0 0;max-width:560px;margin:0 auto}
+.cashbar{margin:0 16px 12px;background:var(--green-bg);color:var(--green);border-radius:12px;padding:10px 12px;font:600 12.5px 'Manrope',sans-serif;display:flex;gap:7px;align-items:center}
+.pwbtn{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:none;font-size:19px;color:var(--taupe)}
+.acts{gap:7px;flex-wrap:wrap}
+.btn{padding:12px 8px;font-size:13px;gap:5px;white-space:nowrap}
+.btn:disabled{opacity:1}
+.amt{white-space:nowrap}
+.addr .a span{display:block}
+.crow{flex-wrap:wrap}
+.btn-o{background:#fff;color:var(--ink);border:1px solid var(--line2)}
+.btn-g{background:var(--gold);color:#fff}
