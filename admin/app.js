@@ -139,7 +139,9 @@
     // catalogue
     price: (el) => { const v = parseInt(el.value, 10); if (!(v >= 0)) return J.toast('Prix invalide', 'err'); run(async () => { await J.q(sb.from('products').update({ price: v }).eq('id', el.dataset.id)); await loadCatalog(); }, 'Prix mis à jour'); },
     avail: (el) => { const p = S.products.find((x) => x.id == el.dataset.id); run(async () => { await J.q(sb.from('products').update({ available: !p.available }).eq('id', p.id)); await loadCatalog(); }, p.available ? 'Marqué épuisé' : 'De nouveau disponible'); },
-    editProd: (el) => { const p = el.dataset.id ? S.products.find((x) => x.id == el.dataset.id) : { name: '', description: '', price: 0, prep_min: 10, kcal: null, tag: '', popular: false, daily: false, available: true, category_id: (S.cats[0] || {}).id, photo_url: '' }; S.edit = { kind: 'prod', d: { ...p } }; Object.keys(f).forEach((k) => delete f[k]); render(); },
+    editProd: (el) => { const p = el.dataset.id ? S.products.find((x) => x.id == el.dataset.id) : { name: '', description: '', price: 0, prep_min: 10, kcal: null, tag: '', popular: false, daily: false, available: true, category_id: (S.cats[0] || {}).id, photo_url: '' }; S.edit = { kind: 'prod', daily: S.page === 'daily', d: { ...p } }; Object.keys(f).forEach((k) => delete f[k]); render(); },
+    newDaily: () => { S.edit = { kind: 'prod', daily: true, d: { name: '', description: '', price: 0, prep_min: 15, kcal: null, tag: '', popular: false, daily: true, available: true, category_id: null, photo_url: '' } }; Object.keys(f).forEach((k) => delete f[k]); render(); },
+    delDaily: (el) => { const p = S.products.find((x) => x.id == el.dataset.id); if (confirm('Supprimer définitivement « ' + p.name + ' » ?')) run(async () => { await J.q(sb.from('products').delete().eq('id', p.id)); await loadCatalog(); }, 'Plat supprimé'); },
     editSlide: (el) => { const s = el.dataset.id ? S.slides.find((x) => x.id == el.dataset.id) : { eyebrow: '', title: '', subtitle: '', cta: 'Commander', target_cat: 'Populaires', image_url: '', active: true }; S.edit = { kind: 'slide', d: { ...s } }; Object.keys(f).forEach((k) => delete f[k]); render(); },
     closeEdit: () => { S.edit = null; render(); },
     async photo(el) {
@@ -310,20 +312,26 @@
     return '<div class="panel"><div class="ph"><h2 class="disp"><i class="ph ph-hamburger"></i>Produits (' + S.products.length + ')</h2><button class="btn btn-g" data-act="editProd"><i class="ph-bold ph-plus"></i>Ajouter</button></div>' +
       '<table><thead><tr><th>Produit</th><th>Catégorie</th><th>Prix (F)</th><th>Disponible</th><th></th></tr></thead><tbody>' + S.products.map((p) =>
         '<tr><td><div style="display:flex;align-items:center;gap:11px"><div class="pthumb">' + (p.photo_url ? '<img src="' + e(J.photo(p.photo_url)) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">' : '<i class="ph-fill ph-image"></i>') + '</div><div><b style="font:600 13.5px Sora">' + e(p.name) + '</b>' + (p.daily ? ' <span class="badge2" style="background:#e8f5ec;color:#2f7a48">Du jour</span>' : '') + '<div class="muted" style="font-size:12px">★ ' + p.rating + ' · ' + p.prep_min + ' min</div></div></div></td>' +
-        '<td><span class="chipcat">' + e(cn(p.category_id)) + '</span></td><td><input class="iprice" type="number" min="0" step="50" value="' + p.price + '" data-change="price" data-id="' + p.id + '"></td>' +
+        '<td><span class="chipcat">' + (p.category_id ? e(cn(p.category_id)) : 'Menu du jour') + '</span></td><td><input class="iprice" type="number" min="0" step="50" value="' + p.price + '" data-change="price" data-id="' + p.id + '"></td>' +
         '<td><button class="tog' + (p.available ? ' on' : '') + '" data-act="avail" data-id="' + p.id + '" aria-label="Disponible"></button></td><td><button class="mini" data-act="editProd" data-id="' + p.id + '" aria-label="Modifier"><i class="ph ph-pencil-simple"></i></button></td></tr>').join('') + '</tbody></table></div>';
   }
   function vDailyPage() {
     const cn = (id) => (S.cats.find((c) => c.id === id) || {}).name || '—';
     const on = S.products.filter((p) => p.daily), q = (f.dq || '').toLowerCase();
-    const others = S.products.filter((p) => !p.daily && (!q || (p.name + ' ' + cn(p.category_id)).toLowerCase().includes(q)));
-    const row = (p) => '<div class="frow"><div class="pthumb">' + (p.photo_url ? '<img src="' + e(J.photo(p.photo_url)) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">' : '<i class="ph-fill ph-image"></i>') + '</div><div class="fl"><b>' + e(p.name) + '</b><span>' + e(cn(p.category_id)) + ' · ' + J.money(p.price) + (p.available ? '' : ' · <b style="color:var(--red)">épuisé</b>') + '</span></div>' +
+    const match = (p) => !q || (p.name + ' ' + cn(p.category_id) + ' ' + (p.description || '')).toLowerCase().includes(q);
+    const mine = S.products.filter((p) => !p.daily && !p.category_id && match(p));
+    const others = S.products.filter((p) => !p.daily && p.category_id && match(p));
+    const row = (p) => '<div class="frow"><div class="pthumb">' + (p.photo_url ? '<img src="' + e(J.photo(p.photo_url)) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">' : '<i class="ph-fill ph-bowl-food"></i>') + '</div><div class="fl" style="min-width:0"><b>' + e(p.name) + '</b><span>' + (p.category_id ? e(cn(p.category_id)) : 'Plat du jour') + ' · ' + J.money(p.price) + (p.available ? '' : ' · <b style="color:var(--red)">épuisé</b>') + '</span>' + (p.description ? '<span class="ddsc">' + e(p.description) + '</span>' : '') + '</div>' +
+      '<button class="mini" data-act="editProd" data-id="' + p.id + '" aria-label="Modifier"><i class="ph ph-pencil-simple"></i></button>' +
+      (!p.category_id && !p.daily ? '<button class="mini" data-act="delDaily" data-id="' + p.id + '" aria-label="Supprimer"><i class="ph ph-trash"></i></button>' : '') +
       '<button class="tog' + (p.daily ? ' on' : '') + '" data-act="daily" data-id="' + p.id + '" aria-label="Au menu du jour"></button></div>';
-    return '<div class="grid2"><div class="panel"><div class="ph"><h2 class="disp"><i class="ph ph-chef-hat"></i>Aujourd’hui (' + on.length + ')</h2>' + (on.length ? '<button class="btn btn-o" data-act="clearDaily"><i class="ph ph-broom"></i>Tout retirer</button>' : '') + '</div>' +
-      (on.length ? on.map(row).join('') : '<p class="muted" style="padding:10px 0">Aucun plat du jour. Activez des plats dans la liste à côté : ils apparaissent tout de suite en haut de l’appli client.</p>') +
+    const sub = (t) => '<div class="lbl" style="font:700 11.5px Sora;letter-spacing:.06em;text-transform:uppercase;color:var(--taupe);margin:14px 0 4px">' + t + '</div>';
+    return '<div class="grid2"><div class="panel"><div class="ph"><h2 class="disp"><i class="ph ph-chef-hat"></i>Aujourd’hui (' + on.length + ')</h2><button class="btn btn-g" data-act="newDaily"><i class="ph-bold ph-plus"></i>Créer un plat</button></div>' +
+      (on.length ? on.map(row).join('') + '<button class="btn btn-o" data-act="clearDaily" style="margin-top:10px"><i class="ph ph-broom"></i>Tout retirer du menu</button>' : '<p class="muted" style="padding:10px 0">Aucun plat du jour. Cliquez sur <b>Créer un plat</b> pour ajouter un plat avec sa photo, son prix et son descriptif, ou activez un plat existant dans la liste à côté.</p>') +
       (isAdmin() ? '<div class="frow" style="margin-top:12px"><div class="fl"><b>Message affiché</b><span>Ex. « Servi de 11h à 15h »</span></div><input class="inp" style="width:min(320px,100%)" data-f="daily_note" value="' + e(S.settings.daily_note || '') + '"><button class="btn btn-g" data-act="saveDailyNote" aria-label="Enregistrer"><i class="ph-bold ph-floppy-disk"></i></button></div>' : '') +
-      '<p class="muted" style="font-size:12px;margin-top:10px">Pour un nouveau plat, créez-le dans <b>Catalogue</b> en cochant « Au menu du jour ».</p></div>' +
-      '<div class="panel"><div class="ph"><input class="inp" data-f="dq" data-live="daily" placeholder="Ajouter un plat : rechercher…" style="flex:1"></div><div id="dlist">' + others.map(row).join('') + '</div></div></div>';
+      '<p class="muted" style="font-size:12px;margin-top:10px">Les plats créés ici n’apparaissent que dans le menu du jour. Retirés du menu, ils restent enregistrés à côté pour un autre jour.</p></div>' +
+      '<div class="panel"><div class="ph"><input class="inp" data-f="dq" data-live="daily" placeholder="Rechercher un plat…" style="flex:1"></div><div id="dlist">' +
+      (mine.length ? sub('Mes plats du jour enregistrés') + mine.map(row).join('') : '') + (others.length ? sub('Produits du catalogue') + others.map(row).join('') : '') + '</div></div></div>';
   }
   function vCats() {
     return '<div class="panel">' + S.cats.map((c, i) => '<div class="frow"><span class="slidepos">' + (i + 1) + '</span><input class="inp" style="flex:1" value="' + e(c.name) + '" data-change="catName" data-id="' + c.id + '">' +
@@ -375,9 +383,9 @@
     const img = kind === 'prod' ? d.photo_url : d.image_url;
     let body = '<div class="mfield"><label>Photo</label><div style="display:flex;gap:12px;align-items:center"><div class="pthumb" style="width:84px;height:64px">' + (img ? '<img src="' + e(J.photo(img)) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">' : '<i class="ph ph-image"></i>') + '</div><label class="btn btn-o" style="cursor:pointer"><i class="ph ph-upload-simple"></i>Choisir une photo<input type="file" accept="image/*" data-change="photo" style="display:none"></label></div></div>';
     if (kind === 'prod') {
-      body += field('name', 'Nom') + '<div class="mfield"><label>Catégorie</label><select data-e="category_id">' + S.cats.map((c) => '<option value="' + c.id + '"' + (c.id == d.category_id ? ' selected' : '') + '>' + e(c.name) + '</option>').join('') + '</select></div>' +
+      body += field('name', 'Nom du plat') + '<div class="mfield"><label>Où l’afficher</label><select data-e="category_id"><option value=""' + (d.category_id ? '' : ' selected') + '>Menu du jour uniquement</option>' + S.cats.map((c) => '<option value="' + c.id + '"' + (c.id == d.category_id ? ' selected' : '') + '>Catalogue · ' + e(c.name) + '</option>').join('') + '</select></div>' +
         '<div class="mrow2">' + field('price', 'Prix (F)', 'number', 'min="0" step="50"') + field('prep_min', 'Préparation (min)', 'number', 'min="1"') + '</div>' +
-        '<div class="mfield"><label>Description</label><input data-e="description" value="' + e(d.description) + '"></div>' +
+        '<div class="mfield"><label>Descriptif</label><textarea data-e="description" rows="4" placeholder="Ex. Riz gras au poulet braisé, alloco et sauce piment maison. Servi avec une boisson.">' + e(d.description || '') + '</textarea></div>' +
         '<div class="mrow2">' + field('tag', 'Badge (ex. Best-seller)') + field('kcal', 'Calories', 'number') + '</div>' +
         '<div class="mtogrow" style="margin-bottom:10px"><span>Au menu du jour</span><input type="checkbox" data-e="daily"' + (d.daily ? ' checked' : '') + '></div>' +
         '<div class="mtogrow" style="margin-bottom:10px"><span>Dans « Populaires »</span><input type="checkbox" data-e="popular"' + (d.popular ? ' checked' : '') + '></div>' +
@@ -387,7 +395,7 @@
         '<div class="mfield"><label>Ouvre la catégorie</label><select data-e="target_cat">' + ['Populaires'].concat(S.cats.map((c) => c.name)).map((c) => '<option' + (c === d.target_cat ? ' selected' : '') + '>' + e(c) + '</option>').join('') + '</select></div></div>' +
         '<div class="mtogrow"><span>Visible</span><input type="checkbox" data-e="active"' + (d.active ? ' checked' : '') + '></div>';
     }
-    return '<div class="modalov show" data-act="closeEdit"></div><div class="modalcard show"><h3>' + (d.id ? 'Modifier' : 'Ajouter') + (kind === 'prod' ? ' un produit' : ' une bannière') + '</h3><div class="msub">Les changements apparaissent immédiatement dans l’appli client.</div>' + body +
+    return '<div class="modalov show" data-act="closeEdit"></div><div class="modalcard show"><h3>' + (d.id ? 'Modifier' : 'Ajouter') + (kind === 'prod' ? (S.edit.daily ? ' un plat du jour' : ' un produit') : ' une bannière') + '</h3><div class="msub">Les changements apparaissent immédiatement dans l’appli client.</div>' + body +
       '<div class="mactions">' + (kind === 'prod' && d.id ? '<button class="btn btn-o" data-act="delProd" style="color:var(--red)"><i class="ph ph-trash"></i></button>' : '') + '<button class="btn btn-o" data-act="closeEdit">Annuler</button><button class="btn btn-g" data-act="saveEdit">Enregistrer</button></div></div>';
   }
 

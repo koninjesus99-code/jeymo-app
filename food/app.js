@@ -58,7 +58,7 @@
     ]);
     Object.assign(S, { cats, products, supps, slides, zones, settings });
     // retirer du panier ce qui n'existe plus
-    Object.keys(S.cart).forEach((id) => { if (!prod(id)) delete S.cart[id]; }); saveCart();
+    Object.keys(S.cart).forEach((id) => { const p = prod(id); if (!p || (!p.category_id && !p.daily)) delete S.cart[id]; }); saveCart();
     if (!S.pay || !payOptions().some((p) => p.k === S.pay)) S.pay = (payOptions()[0] || {}).k || null;
   }
   function payOptions() {
@@ -289,9 +289,9 @@
   function vSections() {
     const q = S.query.trim().toLowerCase();
     let secs;
-    if (q) secs = [{ t: 'Résultats', items: S.products.filter((p) => (p.name + ' ' + catName(p) + ' ' + p.description).toLowerCase().includes(q)) }];
+    if (q) secs = [{ t: 'Résultats', items: S.products.filter((p) => (p.category_id || p.daily) && (p.name + ' ' + catName(p) + ' ' + p.description).toLowerCase().includes(q)) }];
     else if (S.cat === 'Menu du jour') secs = [{ t: 'Menu du jour', items: dailyList() }];
-    else if (S.cat === 'Populaires') secs = [{ t: 'Populaires', items: S.products.filter((p) => p.popular) }].concat(S.cats.map((c) => ({ t: c.name, items: S.products.filter((p) => p.category_id === c.id) })));
+    else if (S.cat === 'Populaires') secs = [{ t: 'Populaires', items: S.products.filter((p) => p.popular && p.category_id) }].concat(S.cats.map((c) => ({ t: c.name, items: S.products.filter((p) => p.category_id === c.id) })));
     else { const c = S.cats.find((x) => x.name === S.cat); secs = [{ t: S.cat, items: S.products.filter((p) => c && p.category_id === c.id) }]; }
     secs = secs.filter((s) => s.items.length);
     if (!secs.length) return '<div class="empty"><i class="ph ph-magnifying-glass"></i><p>Aucun produit trouvé</p></div>';
@@ -457,7 +457,7 @@
       h += '<div class="mhero food">' + (d.photo_url ? '<img src="' + e(J.photo(d.photo_url)) + '" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:22px 22px 0 0">' : '') + '<button class="x" data-act="closeAll" aria-label="Fermer"><i class="ph ph-x"></i></button></div>' +
         '<div class="mbody"><div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px"><div>' + (d.daily ? '<span class="dbadge"><i class="ph-fill ph-chef-hat"></i>Plat du jour</span>' : '') + '<h2 class="disp" style="font-size:22px">' + e(d.name) + '</h2></div><span class="price" style="font-size:19px">' + J.money(d.price) + '</span></div>' +
         '<div class="cmeta" style="margin-top:8px"><span><i class="ph-fill ph-star" style="color:#e0aa3e"></i> ' + d.rating + '</span><span>· ' + d.prep_min + ' min</span>' + (d.kcal ? '<span>· ' + d.kcal + ' kcal</span>' : '') + '</div>' +
-        '<p class="muted" style="font-size:13.5px;line-height:1.55;margin-top:10px">' + e(d.description) + '</p>' +
+        '<p class="muted" style="font-size:13.5px;line-height:1.55;margin-top:10px;white-space:pre-line">' + e(d.description) + '</p>' +
         (S.supps.length ? '<div style="font:700 14px Sora;margin-top:16px">Suppléments</div>' + S.supps.map((s) => '<div class="suprow' + (S.dsupp[s.id] ? ' on' : '') + '" data-act="dsupp" data-id="' + s.id + '"><i class="' + (S.dsupp[s.id] ? 'ph-fill ph-check-square' : 'ph ph-square') + '"></i>' + e(s.name) + '<span style="margin-left:auto;font:700 13px Sora;color:var(--gold-d)">+' + J.money(s.price) + '</span></div>').join('') : '') +
         (d.available ? '<div style="display:flex;align-items:center;gap:14px;margin-top:18px"><div class="stepper"><button class="qbtn qm" data-act="dq" data-v="-1" aria-label="Moins"><i class="ph-bold ph-minus"></i></button><b style="font:700 16px Sora;min-width:20px;text-align:center">' + S.dq + '</b><button class="qbtn qp" data-act="dq" data-v="1" aria-label="Plus"><i class="ph-bold ph-plus"></i></button></div>' +
           '<button class="btn btn-g" data-act="addDetail"><i class="ph ph-basket"></i>Ajouter · ' + J.money((d.price + sTot) * S.dq) + '</button></div>' : '<div class="closedbar" style="margin-top:16px">Ce produit est épuisé pour le moment.</div>') + '</div>';
