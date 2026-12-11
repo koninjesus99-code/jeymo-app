@@ -7,10 +7,10 @@
   const S = {
     view: 'loading', page: 'orders', me: null, filter: 'active',
     orders: [], items: {}, drivers: [], products: [], cats: [], slides: [], zones: [], settings: null, users: [], stats: null,
-    edit: null, userQ: '', busy: false, pwReq: [], dq: ''
+    edit: null, userQ: '', busy: false, pwReq: [], dq: '', tickets: [], tf: 'todo', tkUsers: {}, tkOrders: {}
   };
   const f = {};
-  let unlive = null, lastIds = new Set(), firstLoad = true, firstPw = true;
+  let unlive = null, lastIds = new Set(), firstLoad = true, firstPw = true, firstTk = true;
   const isAdmin = () => S.me && S.me.role === 'admin';
 
   // ---------- données ----------
@@ -44,6 +44,18 @@
     if (!firstPw && S.pwReq.length > old) { beep(); J.toast('Demande de mot de passe : ' + (S.pwReq[0].p.full_name || S.pwReq[0].phone)); }
     firstPw = false;
   }
+  async function loadTickets() {
+    const t = await J.q(sb.from('tickets').select('*').order('created_at', { ascending: false }).limit(200));
+    const uids = [...new Set(t.map((x) => x.user_id))].filter((id) => !S.tkUsers[id]);
+    const oids = [...new Set(t.map((x) => x.order_id).filter(Boolean))];
+    if (uids.length) (await J.q(sb.from('profiles').select('id,full_name,phone,role').in('id', uids))).forEach((u) => (S.tkUsers[u.id] = u));
+    if (oids.length) (await J.q(sb.from('orders').select('*').in('id', oids))).forEach((o) => (S.tkOrders[o.id] = o));
+    const oldOpen = new Set(S.tickets.map((x) => x.id));
+    const fresh = t.filter((x) => !oldOpen.has(x.id) && x.status === 'open');
+    S.tickets = t;
+    if (!firstTk && fresh.length) { beep(); J.toast('Nouvelle réclamation : ' + J.KIND[fresh[0].kind]); }
+    firstTk = false;
+  }
   async function loadUsers() { S.users = await J.q(sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(300)); }
 
   async function boot() {
@@ -52,10 +64,11 @@
       S.me = await J.me().catch(() => null);
       if (!S.me) { S.view = 'auth'; return render(); }
       if (!['admin', 'staff'].includes(S.me.role)) { S.view = 'denied'; return render(); }
-      await Promise.all([loadOrders(), loadDrivers(), loadCatalog(), loadPw().catch(() => {})]);
+      await Promise.all([loadOrders(), loadDrivers(), loadCatalog(), loadPw().catch(() => {}), loadTickets().catch(() => {})]);
       S.view = 'app'; render();
-      unlive = J.live('admin', ['orders', 'profiles', 'pw_requests', 'products'], async (p) => {
+      unlive = J.live('admin', ['orders', 'profiles', 'pw_requests', 'products', 'tickets'], async (p) => {
         try {
+          if (!p || p.table === 'tickets' || p.table === 'orders') await loadTickets();
           if (!p || p.table === 'pw_requests') await loadPw();
           if (p && p.table === 'products') { await loadCatalog(); if (!['catalog', 'daily'].includes(S.page)) return; }
           if (!p || p.table === 'orders') await loadOrders();
@@ -114,7 +127,7 @@
     resetPw: (el) => {
       const u = S.users.find((x) => x.id === el.dataset.id) || (S.pwReq.find((r) => r.user_id === el.dataset.id) || {}).p || {};
       if (!confirm('Générer un mot de passe provisoire pour ' + (u.full_name || 'ce compte') + ' (' + J.prettyPhone(u.phone) + ') ?\n\nVérifiez d’abord que c’est bien cette personne qui le demande.')) return;
-      run(async () => { const pw = await J.rpc('admin_reset_password', { p_user: el.dataset.id }); showTempPw(u, pw); await loadPw(); if (S.page === 'users') await Promise.all([loadUsers(), loadPw()]); });
+      run(async () => { const pw = await J.rpc('admin_reset_password', { p_user: el.dataset.id }); showTempPw(u, pw); await loadPw(); if (S.page === 'users') await Promise.all([loadUsers(), loadPw()]); if (S.page === 'tickets') await loadTickets(); });
     },
     dismissPw: (el) => run(async () => { await J.rpc('dismiss_pw_request', { p_id: +el.dataset.id }); await loadPw(); }, 'Demande ignorée'),
     async logout() { if (unlive) unlive(); await J.signOut(); location.reload(); },
@@ -123,11 +136,20 @@
       try {
         if (S.page === 'dash') await loadStats();
         if (S.page === 'users') await loadUsers();
+        if (S.page === 'tickets') await loadTickets();
         if (['catalog', 'cats', 'slides', 'settings'].includes(S.page)) await loadCatalog();
         render();
       } catch (err) { J.toast(J.err(err), 'err'); }
     },
     filter: (el) => { S.filter = el.dataset.v; render(); },
+    tf: (el) => { S.tf = el.dataset.v; render(); },
+    tkStatus: (el) => run(async () => { await J.rpc('update_ticket', { p_id: +el.dataset.id, p_status: el.dataset.v, p_reply: (f['rep' + el.dataset.id] || '').trim() || null }); delete f['rep' + el.dataset.id]; await loadTickets(); }, el.dataset.v === 'resolved' ? 'Réclamation résolue' : 'Réponse envoyée'),
+    tkReply: (el) => { const r = (f['rep' + el.dataset.id] || '').trim(); if (r.length < 2) return J.toast('Écrivez une réponse', 'err'); run(async () => { await J.rpc('update_ticket', { p_id: +el.dataset.id, p_status: 'in_progress', p_reply: r }); delete f['rep' + el.dataset.id]; await loadTickets(); }, 'Réponse envoyée'); },
+    tkFound: (el) => { const t = S.tickets.find((x) => x.id == el.dataset.id); if (!confirm('Vous avez retrouvé ce paiement dans votre historique Wave / Orange Money ?')) return;
+      run(async () => { await J.rpc('confirm_payment', { p_order: t.order_id, p_ok: true }); await J.rpc('update_ticket', { p_id: t.id, p_status: 'resolved', p_reply: (f['rep' + t.id] || '').trim() || 'Paiement retrouvé et confirmé. Merci et désolés pour l’attente !' }); await Promise.all([loadOrders(), loadTickets()]); }, 'Paiement confirmé'); },
+    tkNotFound: (el) => { const t = S.tickets.find((x) => x.id == el.dataset.id); if (!confirm('Le paiement reste introuvable dans votre historique ?')) return;
+      run(async () => { await J.rpc('confirm_payment', { p_order: t.order_id, p_ok: false }); await J.rpc('update_ticket', { p_id: t.id, p_status: 'resolved', p_reply: (f['rep' + t.id] || '').trim() || 'Nous ne trouvons pas ce paiement dans notre historique. Vérifiez le numéro marchand dans votre reçu, puis contactez le service client de votre opérateur avec ce reçu. Vous pouvez aussi repayer depuis votre commande.' }); await Promise.all([loadOrders(), loadTickets()]); }, 'Client prévenu'); },
+    tkPhoto: async (el) => { try { J.open(await J.proofUrl(el.dataset.v)); } catch (e) { J.toast(J.err(e), 'err'); } },
     paid: (el) => run(async () => { await J.rpc('confirm_payment', { p_order: +el.dataset.id, p_ok: true }); await loadOrders(); }, 'Paiement confirmé'),
     notPaid: (el) => { if (confirm('Le paiement n’apparaît pas dans votre compte marchand ?')) run(async () => { await J.rpc('confirm_payment', { p_order: +el.dataset.id, p_ok: false }); await loadOrders(); }, 'Client prévenu : paiement non reçu'); },
     status: (el) => run(async () => { await J.rpc('set_order_status', { p_order: +el.dataset.id, p_status: el.dataset.v, p_cash: el.dataset.cash ? true : null }); await loadOrders(); }, J.STATUS[el.dataset.v].l),
@@ -186,7 +208,7 @@
     toggleZone: (el) => { const z = S.zones.find((x) => x.id == el.dataset.id); run(async () => { await J.q(sb.from('zones').update({ active: !z.active }).eq('id', z.id)); await loadCatalog(); }); },
     addZone: () => { const n = (f.zname || '').trim(), fee = parseInt(f.zfee, 10); if (!n || !(fee >= 0)) return J.toast('Nom et tarif de la zone ?', 'err'); run(async () => { await J.q(sb.from('zones').insert({ name: n, fee })); f.zname = ''; f.zfee = ''; await loadCatalog(); }, 'Zone ajoutée'); },
     role: (el) => { const u = S.users.find((x) => x.id === el.dataset.id); if (!confirm('Donner le rôle « ' + ROLES[el.value] + ' » à ' + (u.full_name || u.phone) + ' ?')) { el.value = u.role; return; } run(async () => { await J.rpc('set_user_role', { p_user: u.id, p_role: el.value }); await loadUsers(); await loadDrivers(); }, 'Rôle mis à jour'); },
-    refresh: () => run(async () => { await Promise.all([loadOrders(), loadDrivers(), loadPw()]); if (S.page === 'dash') await loadStats(); }, 'Actualisé')
+    refresh: () => run(async () => { await Promise.all([loadOrders(), loadDrivers(), loadPw(), loadTickets()]); if (S.page === 'dash') await loadStats(); }, 'Actualisé')
   };
   function showTempPw(u, pw) {
     const msg = 'JeyMo Food : votre mot de passe provisoire est ' + pw + '. Connectez-vous avec votre numéro, puis choisissez un nouveau mot de passe.';
@@ -217,19 +239,20 @@
 
   // ---------- rendu ----------
   const NAV = [
-    ['Exploitation', [['dash', 'ph-squares-four', 'Vue d’ensemble'], ['orders', 'ph-receipt', 'Commandes'], ['drivers', 'ph-moped', 'Livreurs']]],
+    ['Exploitation', [['dash', 'ph-squares-four', 'Vue d’ensemble'], ['orders', 'ph-receipt', 'Commandes'], ['drivers', 'ph-moped', 'Livreurs'], ['tickets', 'ph-lifebuoy', 'Réclamations']]],
     ['Gestion', [['daily', 'ph-chef-hat', 'Menu du jour'], ['catalog', 'ph-hamburger', 'Catalogue'], ['cats', 'ph-tag', 'Catégories'], ['slides', 'ph-image', 'Slider promo']]],
     ['Système', [['users', 'ph-users-three', 'Comptes & rôles', 1], ['settings', 'ph-gear', 'Paramètres', 1]]]
   ];
   const dailyCount = () => S.products.filter((p) => p.daily).length;
+  const tkCount = () => S.tickets.filter((t) => t.status !== 'resolved').length;
   const activeCount = () => S.orders.filter((o) => ['awaiting_payment', 'received', 'preparing', 'ready', 'on_the_way'].includes(o.status)).length;
   function navHtml() {
     return NAV.map(([lbl, items]) => '<div class="lbl">' + lbl + '</div>' + items.filter((n) => !n[3] || isAdmin()).map((n) =>
-      '<button class="' + (S.page === n[0] ? 'on' : '') + '" data-act="nav" data-v="' + n[0] + '"><i class="ph ' + n[1] + '"></i>' + n[2] + (n[0] === 'orders' && activeCount() ? '<span class="cnt">' + activeCount() + '</span>' : '') + (n[0] === 'users' && S.pwReq.length ? '<span class="cnt">' + S.pwReq.length + '</span>' : '') + (n[0] === 'daily' && dailyCount() ? '<span class="cnt" style="background:#4E9E6A">' + dailyCount() + '</span>' : '') + '</button>').join('')).join('');
+      '<button class="' + (S.page === n[0] ? 'on' : '') + '" data-act="nav" data-v="' + n[0] + '"><i class="ph ' + n[1] + '"></i>' + n[2] + (n[0] === 'orders' && activeCount() ? '<span class="cnt">' + activeCount() + '</span>' : '') + (n[0] === 'tickets' && tkCount() ? '<span class="cnt">' + tkCount() + '</span>' : '') + (n[0] === 'users' && S.pwReq.length ? '<span class="cnt">' + S.pwReq.length + '</span>' : '') + (n[0] === 'daily' && dailyCount() ? '<span class="cnt" style="background:#4E9E6A">' + dailyCount() + '</span>' : '') + '</button>').join('')).join('');
   }
   function paintNav() { const n = document.getElementById('nav'); if (n) n.innerHTML = navHtml(); }
 
-  const TITLES = { dash: ['Vue d’ensemble', 'Aujourd’hui'], orders: ['Commandes', 'Temps réel · les nouvelles commandes sonnent'], drivers: ['Livreurs', 'Disponibilités et courses'], daily: ['Menu du jour', 'Les plats mis en avant aujourd’hui dans l’appli client'], catalog: ['Catalogue', 'Produits, prix, disponibilité, photos'], cats: ['Catégories', 'Ordre et noms des rayons'], slides: ['Slider promo', 'Bannières de l’accueil client'], users: ['Comptes & rôles', 'Donner les accès caisse, livreur, admin'], settings: ['Paramètres', 'Boutique, paiements, zones de livraison'] };
+  const TITLES = { dash: ['Vue d’ensemble', 'Aujourd’hui'], orders: ['Commandes', 'Temps réel · les nouvelles commandes sonnent'], drivers: ['Livreurs', 'Disponibilités et courses'], tickets: ['Réclamations', 'Bugs, paiements à vérifier, questions des clients et livreurs'], daily: ['Menu du jour', 'Les plats mis en avant aujourd’hui dans l’appli client'], catalog: ['Catalogue', 'Produits, prix, disponibilité, photos'], cats: ['Catégories', 'Ordre et noms des rayons'], slides: ['Slider promo', 'Bannières de l’accueil client'], users: ['Comptes & rôles', 'Donner les accès caisse, livreur, admin'], settings: ['Paramètres', 'Boutique, paiements, zones de livraison'] };
 
   function render() {
     let h;
@@ -246,7 +269,7 @@
         '<div class="me"><div class="av">' + e(J.initial(S.me.full_name)) + '</div><div style="flex:1"><div style="font:700 13px Sora;color:#fff">' + e(S.me.full_name) + '</div><div style="font:500 11px Manrope;color:#8b7d70">' + ROLES[S.me.role] + '</div></div><button class="mini" data-act="chpw" aria-label="Changer mon mot de passe" style="background:none;border-color:#3a2e26;color:#c3b5a6;margin-right:6px"><i class="ph ph-lock-key"></i></button><button class="mini" data-act="logout" aria-label="Déconnexion" style="background:none;border-color:#3a2e26;color:#c3b5a6"><i class="ph ph-sign-out"></i></button></div></div>' +
         '<div class="main"><div class="topbar"><div><h1 class="disp">' + t[0] + '</h1><div class="sub">' + t[1] + '</div></div><div class="live"><span class="dot"></span>En direct</div><button class="tbtn" data-act="refresh" aria-label="Actualiser"><i class="ph ph-arrows-clockwise"></i></button>' +
         '<button class="tbtn mobonly" data-act="chpw" aria-label="Changer mon mot de passe"><i class="ph ph-lock-key"></i></button><button class="tbtn mobonly" data-act="logout" aria-label="Déconnexion"><i class="ph ph-sign-out"></i></button></div><div class="content">' +
-        ({ dash: vDash, orders: vOrders, drivers: vDrivers, daily: vDailyPage, catalog: vCatalog, cats: vCats, slides: vSlides, users: vUsers, settings: vSettings }[S.page])() + '</div></div></div>' + vModal();
+        ({ dash: vDash, orders: vOrders, drivers: vDrivers, tickets: vTickets, daily: vDailyPage, catalog: vCatalog, cats: vCats, slides: vSlides, users: vUsers, settings: vSettings }[S.page])() + '</div></div></div>' + vModal();
     }
     root.innerHTML = h;
     Object.entries(f).forEach(([k, v]) => { const el = root.querySelector('[data-f="' + k + '"]'); if (el && v != null) el.value = v; });
@@ -279,7 +302,8 @@
     const sum = its.map((i) => i.qty + '× ' + i.name + (i.supplements.length ? ' (+' + i.supplements.map((s) => s.name).join(', ') + ')' : '')).join(' · ');
     const paid = o.payment_status === 'paid';
     let acts = '';
-    if (o.status === 'awaiting_payment') acts = '<button class="adv g" data-act="paid" data-id="' + o.id + '"><i class="ph-bold ph-check"></i>Paiement reçu</button><button class="adv" style="background:#fff;color:var(--red);border:1px solid var(--line2)" data-act="notPaid" data-id="' + o.id + '">Non reçu</button>';
+    if (o.pay_switched && o.payment_status === 'declared' && o.status !== 'cancelled') acts = '<button class="adv g" data-act="paid" data-id="' + o.id + '"><i class="ph-bold ph-check"></i>Paiement reçu</button><button class="adv" style="background:#fff;color:var(--red);border:1px solid var(--line2)" data-act="notPaid" data-id="' + o.id + '">Non reçu</button>';
+    else if (o.status === 'awaiting_payment') acts = '<button class="adv g" data-act="paid" data-id="' + o.id + '"><i class="ph-bold ph-check"></i>Paiement reçu</button><button class="adv" style="background:#fff;color:var(--red);border:1px solid var(--line2)" data-act="notPaid" data-id="' + o.id + '">Non reçu</button>';
     else if (o.status === 'received') acts = '<button class="adv" data-act="status" data-id="' + o.id + '" data-v="preparing"><i class="ph-bold ph-cooking-pot"></i>En cuisine</button>';
     else if (o.status === 'preparing') acts = '<button class="adv" data-act="status" data-id="' + o.id + '" data-v="ready"><i class="ph-bold ph-package"></i>Prête</button>';
     else if (o.status === 'ready' && o.mode === 'delivery') acts = o.driver_id ? '<button class="adv" data-act="status" data-id="' + o.id + '" data-v="on_the_way"><i class="ph-bold ph-moped"></i>Partie en livraison</button>' : '<span class="muted" style="font:600 12px Manrope">Attribuez un livreur ↓</span>';
@@ -291,13 +315,38 @@
     return '<div class="ocard ocol' + (o.status === 'awaiting_payment' ? ' pri' : '') + '">' +
       '<div class="orow1"><div class="oid">' + e(o.code) + '<div class="t">' + J.time(o.created_at) + '</div></div><span class="mode ' + (o.mode === 'delivery' ? 'd' : o.mode === 'pickup' ? 'p' : 'o') + '">' + J.MODE[o.mode] + '</span><span class="tag ' + st.c + '">' + st.l + '</span><span class="amt" style="margin-left:auto">' + J.money(o.total) + '</span></div>' +
       '<div class="items"><div class="nm">' + e(o.customer_name || 'Client') + ' · <a data-act="call" data-v="' + e(o.customer_phone) + '">' + e(J.prettyPhone(o.customer_phone)) + '</a> · <a data-act="wa" data-v="' + e(o.customer_phone) + '">WhatsApp</a></div><div class="dt" style="white-space:normal">' + e(sum) + '</div>' +
-      '<div class="dt">' + J.PAY[o.pay_method] + ' · ' + (paid ? '<b style="color:var(--green)">payé</b>' : o.payment_status === 'declared' ? '<b style="color:var(--gold-d)">déclaré par le client</b>' : o.payment_status === 'failed' ? '<b style="color:var(--red)">non reçu</b>' : 'à encaisser') +
+      '<div class="dt">' + J.PAY[o.pay_method] + ' · ' + (paid ? '<b style="color:var(--green)">payé</b>' : o.payment_status === 'declared' ? '<b style="color:var(--gold-d)">' + (o.pay_switched ? 'déclaré à la livraison (prévu en espèces) · à vérifier' : 'déclaré par le client') + '</b>' : o.payment_status === 'failed' ? '<b style="color:var(--red)">non reçu</b>' : 'à encaisser') +
       (o.payer_phone ? ' · payé depuis ' + e(J.prettyPhone(o.payer_phone)) : '') + (o.payment_ref ? ' · réf. ' + e(o.payment_ref) : '') + '</div>' +
       (o.mode === 'delivery' ? '<div class="dt" style="white-space:normal"><i class="ph-fill ph-map-pin" style="color:var(--gold-d)"></i> ' + e([o.zone_name, o.address, o.landmark].filter(Boolean).join(' · ')) + ' <a data-act="maps" data-id="' + o.id + '">Carte</a></div>' : '') +
       (o.note ? '<div class="dt" style="white-space:normal">📝 ' + e(o.note) + '</div>' : '') + '</div>' +
       '<div class="orow2">' + drvSel + '<div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">' + acts + (canCancel ? '<button class="xghost" data-act="cancelOrder" data-id="' + o.id + '" data-code="' + e(o.code) + '" aria-label="Annuler"><i class="ph ph-x"></i></button>' : '') + '</div></div></div>';
   }
 
+  function vTickets() {
+    const F = { todo: ['À traiter', (t) => t.status !== 'resolved'], payment: ['Paiements', (t) => t.kind === 'payment' && t.status !== 'resolved'], bug: ['Bugs', (t) => t.kind === 'bug' && t.status !== 'resolved'], resolved: ['Résolues', (t) => t.status === 'resolved'], all: ['Toutes', () => true] };
+    const list = S.tickets.filter(F[S.tf][1]);
+    const chips = '<div class="fchips">' + Object.entries(F).map(([k, [l, fn]]) => '<button class="' + (S.tf === k ? 'on' : '') + '" data-act="tf" data-v="' + k + '">' + l + ' <span>' + S.tickets.filter(fn).length + '</span></button>').join('') + '</div>';
+    return chips + (list.length ? list.map(tkCard).join('') : '<div class="panel"><div class="emptyv"><i class="ph ph-lifebuoy"></i><p>Rien à traiter ici.</p></div></div>');
+  }
+  function tkCard(t) {
+    const u = S.tkUsers[t.user_id] || {}, o = t.order_id ? S.tkOrders[t.order_id] : null, m = t.meta || {};
+    const kc = { bug: ['#FBEAE8', 'var(--red)', 'ph-bug'], payment: ['#E3F6FF', '#1677b3', 'ph-receipt'], order: ['var(--cream)', 'var(--gold-d)', 'ph-package'], other: ['#f1ede8', 'var(--taupe)', 'ph-chat-circle'] }[t.kind];
+    const ts = J.TSTATUS[t.status];
+    const tech = [m.app && ('appli ' + m.app + (m.view ? ' · écran ' + m.view : '')), m.version && ('version ' + m.version), m.ecran, m.enLigne === false && 'hors ligne', m.ua && m.ua.replace(/.*\((.*?)\).*/, '$1').slice(0, 60)].filter(Boolean).join(' · ');
+    const errs = (m.erreurs || []).map((x) => '<div>' + e((x.t || '').slice(11, 16) + ' ' + x.m + (x.s ? ' (' + x.s + ')' : '')) + '</div>').join('');
+    return '<div class="panel tk' + (t.status === 'resolved' ? ' done' : '') + '"><div class="tkh"><span class="tki" style="background:' + kc[0] + ';color:' + kc[1] + '"><i class="ph-fill ' + kc[2] + '"></i></span><div style="flex:1;min-width:0"><b>' + e(t.code) + ' · ' + J.KIND[t.kind] + '</b><div class="muted" style="font-size:12px">' + J.date(t.created_at) + ' · ' + e(u.full_name || '—') + (u.role === 'driver' ? ' (livreur)' : '') + ' · ' + e(J.prettyPhone(u.phone)) + '</div></div><span class="tag ' + ts.c + '">' + ts.l + '</span></div>' +
+      (o ? '<div class="tko"><b>' + e(o.code) + '</b> · ' + J.money(o.total) + ' · ' + J.PAY[o.pay_method] + ' · ' + (o.payment_status === 'paid' ? '<b style="color:var(--green)">payé</b>' : o.payment_status === 'declared' ? '<b style="color:var(--gold-d)">à vérifier</b>' : o.payment_status === 'failed' ? '<b style="color:var(--red)">non reçu</b>' : 'non payé') + ' · ' + J.STATUS[o.status].l + '</div>' : '') +
+      (t.kind === 'payment' ? '<div class="tkpay"><div><span>Transaction</span><b>' + e(t.pay_ref || '—') + '</b></div><div><span>Payé depuis</span><b>' + e(J.prettyPhone(t.payer_phone || (o && o.payer_phone) || '') || '—') + '</b></div><div><span>Montant attendu</span><b>' + (o ? J.money(o.total) : '—') + '</b></div></div>' : '') +
+      (t.message ? '<p class="tkm">' + e(t.message) + '</p>' : '') +
+      (t.photo_path ? '<button class="btn btn-o" data-act="tkPhoto" data-v="' + e(t.photo_path) + '" style="margin:6px 0 0"><i class="ph ph-image"></i>Voir la capture</button>' : '') +
+      (tech || errs ? '<details class="tkt"><summary>Détails techniques</summary>' + (tech ? '<div>' + e(tech) + '</div>' : '') + (errs ? '<div style="margin-top:6px;color:var(--red)">' + errs + '</div>' : '') + '</details>' : '') +
+      (t.reply ? '<div class="tkr"><b>Votre réponse</b> · ' + J.date(t.replied_at) + '<p>' + e(t.reply) + '</p></div>' : '') +
+      (t.status !== 'resolved' ? '<textarea class="inp tkin" data-f="rep' + t.id + '" placeholder="Répondre au client (il voit la réponse dans l’appli)…">' + e(f['rep' + t.id] || '') + '</textarea>' +
+        '<div class="tka">' + (t.kind === 'payment' && o && o.payment_status !== 'paid' ? '<button class="btn btn-g" data-act="tkFound" data-id="' + t.id + '"><i class="ph-bold ph-check"></i>Paiement retrouvé</button><button class="btn btn-o" style="color:var(--red)" data-act="tkNotFound" data-id="' + t.id + '">Introuvable</button>'
+          : '<button class="btn btn-g" data-act="tkReply" data-id="' + t.id + '"><i class="ph ph-paper-plane-tilt"></i>Répondre</button><button class="btn btn-o" data-act="tkStatus" data-id="' + t.id + '" data-v="resolved"><i class="ph ph-check"></i>Résolue</button>') +
+        '<button class="mini" data-act="call" data-v="' + e(u.phone) + '" aria-label="Appeler"><i class="ph ph-phone"></i></button><button class="mini" data-act="wa" data-v="' + e(u.phone) + '" aria-label="WhatsApp"><i class="ph ph-whatsapp-logo"></i></button></div>'
+        : '<div class="tka"><button class="btn btn-o" data-act="tkStatus" data-id="' + t.id + '" data-v="open">Rouvrir</button></div>') + '</div>';
+  }
   function vDrivers() {
     const busy = (d) => S.orders.filter((o) => o.driver_id === d.id && ['received', 'preparing', 'ready', 'on_the_way'].includes(o.status));
     return '<div class="panel">' + (S.drivers.length ? '<table><thead><tr><th>Livreur</th><th>Statut</th><th>Courses en cours</th><th></th></tr></thead><tbody>' + S.drivers.map((d) =>
@@ -367,6 +416,7 @@
       tog('pay_wave', 'Wave', 'Paiement par lien marchand Wave') + inp('wave_link', 'Lien de paiement Wave', 'Copié depuis Wave Business', 'url', 'https://pay.wave.com/…') +
       tog('pay_om', 'Orange Money', 'Paiement par lien marchand Orange Money') + inp('om_link', 'Lien de paiement Orange Money', 'Copié depuis OM Business', 'url', 'https://…') +
       tog('pay_cash', 'Espèces', 'À la livraison ou au comptoir') +
+      tog('handover_unconfirmed', 'Remise sans attendre ma confirmation', 'Si le client paie par Wave / Orange Money au livreur : désactivé, le livreur attend que vous confirmiez le paiement') +
       inp('promo_code', 'Code promo', 'Laisser vide pour désactiver') + inp('promo_pct', 'Réduction du code (%)', '', 'number') +
       inp('free_delivery_min', 'Livraison offerte dès (F)', '0 = jamais offerte', 'number') + inp('tva_pct', 'TVA (%)', '0 si non applicable', 'number') +
       inp('support_phone', 'Téléphone de la boutique', 'Affiché aux clients', 'tel') +

@@ -224,6 +224,101 @@
     });
   };
 
+
+  // ---------- Réclamations : formulaire commun (client + livreur) ----------
+  J.errs = [];
+  window.addEventListener('error', (ev) => { J.errs.push({ t: new Date().toISOString(), m: String(ev.message || '').slice(0, 200), s: String(ev.filename || '').split('/').pop() + ':' + (ev.lineno || '') }); J.errs = J.errs.slice(-6); });
+  window.addEventListener('unhandledrejection', (ev) => { const r = ev.reason; J.errs.push({ t: new Date().toISOString(), m: String((r && r.message) || r || '').slice(0, 200) }); J.errs = J.errs.slice(-6); });
+  J.appVersion = null;
+  fetch('manifest.json', { cache: 'no-store' }).then((r) => r.json()).then((m) => { J.appVersion = m.web; }).catch(() => {});
+  J.KIND = { bug: 'Bug de l’application', payment: 'Paiement', order: 'Ma commande', other: 'Autre' };
+  J.TSTATUS = { open: { l: 'Envoyée', c: 't-new' }, in_progress: { l: 'En cours', c: 't-kit' }, resolved: { l: 'Résolue', c: 't-done' } };
+
+  J.compress = (file, max = 1400, q = 0.8) => new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob((b) => (b ? res(b) : rej(new Error('Image illisible'))), 'image/jpeg', q);
+    };
+    img.onerror = () => rej(new Error('Image illisible')); img.src = url;
+  });
+  J.uploadProof = async (file) => {
+    const { data } = await J.sb.auth.getSession(); const uid = data && data.session && data.session.user.id;
+    if (!uid) throw new Error('Connectez-vous');
+    const blob = await J.compress(file), path = uid + '/' + Date.now() + '.jpg';
+    const { error } = await J.sb.storage.from('proofs').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+    if (error) throw error;
+    return path;
+  };
+  J.proofUrl = async (path) => {
+    const { data, error } = await J.sb.storage.from('proofs').createSignedUrl(path, 3600);
+    if (error) throw error; return data.signedUrl;
+  };
+
+  // opts : { kind, order, app, view, onDone }
+  J.report = (opts = {}) => {
+    const o = opts.order || null, pay = opts.kind === 'payment';
+    let kind = opts.kind || 'bug', file = null;
+    const kinds = () => pay ? '' : '<div class="rkinds">' + ['bug', 'order', 'payment', 'other'].filter((k) => o || k !== 'payment').map((k) => '<button type="button" class="rk' + (k === kind ? ' on' : '') + '" data-pw="kind" data-v="' + k + '">' + J.KIND[k] + '</button>').join('') + '</div>';
+    const html = () => '<i class="ph-fill ' + (pay ? 'ph-receipt' : 'ph-lifebuoy') + ' pwic"></i><h2>' + (pay ? 'Faire vérifier mon paiement' : 'Signaler un problème') + '</h2>' +
+      (o ? '<p>Commande <b>' + J.esc(o.code) + '</b> · ' + J.money(o.total) + '</p>' : '<p>Expliquez ce qui se passe : la boutique vous répond dans l’appli.</p>') +
+      kinds() +
+      (pay || kind === 'payment' ? '<input class="pwin" data-pwf="ref" placeholder="Identifiant de la transaction (dans votre reçu)" autocomplete="off">' +
+        '<input class="pwin" data-pwf="payer" type="tel" inputmode="numeric" placeholder="Numéro qui a payé">' : '') +
+      '<textarea class="pwin pwta" data-pwf="msg" placeholder="' + (pay || kind === 'payment' ? 'Heure du paiement, montant, ce que vous voyez… (facultatif)' : kind === 'bug' ? 'Que faisiez-vous ? Qu’est-ce qui ne marche pas ?' : 'Votre message') + '"></textarea>' +
+      '<label class="rfile"><input type="file" accept="image/*" data-pwf="file" hidden><i class="ph ph-camera"></i><span>' + (pay || kind === 'payment' ? 'Ajouter la capture du reçu' : 'Ajouter une capture d’écran (facultatif)') + '</span></label>' +
+      '<button class="pwgo" data-pw="send">Envoyer</button>';
+    const ov = pwBox(html(), true), card = ov.querySelector('.pwcard');
+    const keep = () => { const v = {}; card.querySelectorAll('[data-pwf]').forEach((i) => { if (i.type !== 'file') v[i.dataset.pwf] = i.value; }); return v; };
+    const redraw = () => { const v = keep(); card.innerHTML = '<button class="pwx" data-pw="close" aria-label="Fermer"><i class="ph ph-x"></i></button>' + html(); Object.entries(v).forEach(([k, x]) => { const i = card.querySelector('[data-pwf=' + k + ']'); if (i) i.value = x; }); bindFile(); };
+    const bindFile = () => {
+      const fi = card.querySelector('[data-pwf=file]');
+      fi.addEventListener('change', () => { file = fi.files[0] || null; const sp = card.querySelector('.rfile span'); if (file) { sp.textContent = '✓ ' + file.name.slice(0, 32); card.querySelector('.rfile').classList.add('ok'); } });
+      if (file) { card.querySelector('.rfile span').textContent = '✓ ' + file.name.slice(0, 32); card.querySelector('.rfile').classList.add('ok'); }
+    };
+    bindFile();
+    ov.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-pw]'); if (!b) return;
+      if (b.dataset.pw === 'close') return J.closePw();
+      if (b.dataset.pw === 'kind') { kind = b.dataset.v; return redraw(); }
+      if (b.dataset.pw === 'done') { J.closePw(); return opts.onDone && opts.onDone(); }
+      if (b.dataset.pw !== 'send') return;
+      const v = keep(), k = pay ? 'payment' : kind, msg = (v.msg || '').trim();
+      if (k === 'payment' && (v.ref || '').trim().length < 4) return J.toast('Indiquez l’identifiant de la transaction', 'err');
+      if (k === 'payment' && v.payer && !J.phoneOk(v.payer)) return J.toast('Numéro à 10 chiffres', 'err');
+      if (k !== 'payment' && msg.length < 5) return J.toast('Décrivez le problème en quelques mots', 'err');
+      b.disabled = true; b.textContent = 'Envoi…';
+      try {
+        const path = file ? await J.uploadProof(file) : null;
+        const meta = { app: opts.app || '', view: opts.view || '', version: J.appVersion, ua: navigator.userAgent.slice(0, 220), ecran: screen.width + 'x' + screen.height, enLigne: navigator.onLine, inApp: J.inApp, heure: new Date().toISOString(), erreurs: J.errs };
+        const t = await J.rpc('create_ticket', { p_kind: k, p_message: msg, p_order: o ? o.id : null, p_pay_ref: (v.ref || '').trim() || null, p_payer_phone: v.payer ? J.cleanPhone(v.payer) : null, p_photo_path: path, p_meta: meta });
+        card.innerHTML = '<i class="ph-fill ph-check-circle pwic ok"></i><h2>Demande envoyée</h2><p>Numéro de suivi <b>' + J.esc(t.code) + '</b>.<br>' +
+          (k === 'payment' ? 'La boutique recherche votre paiement dans son historique. Votre commande reste en attente, elle n’est pas annulée.' : 'La boutique vous répond ici, dans « Aide & réclamations ».') + '</p><button class="pwgo" data-pw="done">OK</button>';
+      } catch (e) { J.toast(J.err(e), 'err'); b.disabled = false; b.textContent = 'Envoyer'; }
+    });
+  };
+
+
+  // Liste « Mes demandes » en fenêtre (utilisée par l'appli livreur)
+  J.helpCenter = async (app) => {
+    const ov = pwBox('<i class="ph-fill ph-lifebuoy pwic"></i><h2>Aide & réclamations</h2><div class="hlist"><p>Chargement…</p></div><button class="pwgo" data-pw="new">Nouvelle demande</button>', true);
+    const paint = async () => {
+      let t = [];
+      try { const { data } = await J.sb.auth.getSession(); t = await J.q(J.sb.from('tickets').select('*').eq('user_id', data.session.user.id).order('created_at', { ascending: false }).limit(15)); } catch (e) {}
+      const box = ov.querySelector('.hlist'); if (!box) return;
+      box.innerHTML = t.length ? t.map((x) => '<div class="hrow"><div><b>' + J.esc(x.code) + ' · ' + J.KIND[x.kind] + '</b><span class="stag ' + J.TSTATUS[x.status].c + '">' + J.TSTATUS[x.status].l + '</span></div>' +
+        (x.message ? '<p>' + J.esc(x.message) + '</p>' : '') + (x.reply ? '<p class="hrep"><b>Boutique :</b> ' + J.esc(x.reply) + '</p>' : '') + '</div>').join('') : '<p>Aucune demande pour l’instant.</p>';
+    };
+    paint();
+    ov.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-pw]'); if (!b) return;
+      if (b.dataset.pw === 'close') return J.closePw();
+      if (b.dataset.pw === 'new') J.report({ kind: 'bug', app, view: 'aide' });
+    });
+  };
+
   J.notConfigured = (root) => {
     root.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:30px;font-family:Manrope,sans-serif;text-align:center">' +
       '<div><div style="font-size:46px;color:#F26A1B"><i class="ph-fill ph-plugs"></i></div><h2 style="font-family:Sora">Serveur non configuré</h2>' +

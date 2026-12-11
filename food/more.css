@@ -37,3 +37,11 @@
 .dcard .dfoot{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
 .dbadge{display:inline-flex;align-items:center;gap:5px;background:#fff1e4;color:#c2551a;font:700 11.5px Sora;padding:4px 10px;border-radius:999px;margin-bottom:6px}
 @media (max-width:600px){.dcard{width:200px}.ddate{font-size:18px}.daily{margin-left:-4px;margin-right:-4px}}
+
+/* réclamations */
+.tkt .tkh{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tkt .tkh b{font:700 14px Sora}
+.tkr{display:flex;gap:10px;background:var(--cream);border-radius:12px;padding:10px 12px;margin-top:10px}
+.tkr i{font-size:20px;color:var(--gold-d);flex:none;margin-top:2px}
+.tkr b{font:700 12.5px Sora;display:block}
+.tkr p{margin:3px 0 0;font-size:13.5px;line-height:1.5;white-space:pre-line}

@@ -27,3 +27,17 @@ button:disabled{cursor:not-allowed}
 .pwgo:disabled{opacity:.6}
 .pwbig{font:800 34px Sora,sans-serif;letter-spacing:6px;color:#2b2119;background:#fff5ec;border:2px dashed #F26A1B;border-radius:14px;padding:12px;margin:6px 0 14px;user-select:all}
 .lnkpw{display:block;text-align:center;margin-top:12px;font:600 13px Manrope,sans-serif;color:#F26A1B;cursor:pointer;background:none;border:0;width:100%}
+.pwta{height:96px;padding:12px 14px;resize:vertical;line-height:1.45}
+.rkinds{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:0 0 12px}
+.rk{border:1.5px solid #e7dfd6;background:#fff;border-radius:999px;padding:8px 13px;font:600 12.5px Manrope,sans-serif;color:#5b4f45;cursor:pointer}
+.rk.on{background:#2b2119;border-color:#2b2119;color:#fff}
+.rfile{display:flex;align-items:center;gap:9px;justify-content:center;border:1.5px dashed #e0d4c7;border-radius:13px;padding:12px;font:600 13px Manrope,sans-serif;color:#6f6359;cursor:pointer;margin-bottom:6px}
+.rfile.ok{border-color:#4E9E6A;color:#2f7a48;background:#eef8f1}
+.rfile i{font-size:19px}
+
+.hlist{max-height:46vh;overflow:auto;text-align:left;margin-bottom:8px}
+.hrow{border:1px solid #efe7de;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.hrow>div{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.hrow b{font:700 13px Sora,sans-serif}
+.hrow p{margin:6px 0 0;font-size:13px;color:#5b4f45;white-space:pre-line}
+.hrow .hrep{background:#fff5ec;border-radius:9px;padding:7px 9px}

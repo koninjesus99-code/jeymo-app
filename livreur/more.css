@@ -19,3 +19,25 @@ body{background:var(--paper);padding:0;display:block;min-height:0}
 .crow{flex-wrap:wrap}
 .btn-o{background:#fff;color:var(--ink);border:1px solid var(--line2)}
 .btn-g{background:var(--gold);color:#fff}
+
+/* paiement à la remise */
+.pmc{display:flex;gap:8px;margin:16px 0 4px}
+.pmc button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;border:1.5px solid var(--line2);background:#fff;border-radius:14px;padding:10px 6px;font:700 12.5px Sora;color:var(--ink);cursor:pointer}
+.pmc button i{font-size:20px}
+.pmc button.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.qrbox{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--line2);border-radius:16px;padding:12px;margin-top:12px}
+.qr{width:136px;height:136px;flex:none}
+.qr svg{width:100%;height:100%}
+.qtx b{font:700 14px Sora;display:block}
+.qtx span{display:block;font-size:13px;color:var(--taupe);margin:4px 0 6px}
+.qtx span b{display:inline;color:var(--ink);font-size:15px}
+.lbl2{font:700 12.5px Sora;margin:14px 0 6px}
+.inp2{display:block;width:100%;box-sizing:border-box;height:46px;border:1.5px solid var(--line2);border-radius:12px;padding:0 13px;font:500 15px Manrope;margin-bottom:8px;background:#fff}
+.pwait{display:flex;gap:12px;align-items:center;background:#E3F6FF;border-radius:14px;padding:12px 14px;margin-top:16px}
+.pwait.ko{background:#FBEAE8}
+.pwait i{font-size:26px;color:#1677b3;flex:none}
+.pwait.ko i{color:var(--red)}
+.pwait b{font:700 14px Sora;display:block}
+.pwait span{font-size:12.5px;color:var(--taupe)}
+.spin{animation:jspin 1.1s linear infinite}
+@keyframes jspin{to{transform:rotate(360deg)}}
