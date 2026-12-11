@@ -3,9 +3,11 @@
   const cfg = window.JEYMO_CONFIG || {};
   const J = (window.J = {});
   J.configured = !!(cfg.url && cfg.anonKey && !/xxxx/.test(cfg.url));
+  // Page de test : chaque appli garde sa propre session (?profil=client|livreur|admin)
+  J.profil = (new URLSearchParams(location.search).get('profil') || '').replace(/[^a-z]/g, '').slice(0, 12);
   J.sb = J.configured
     ? window.supabase.createClient(cfg.url, cfg.anonKey, {
-        auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage },
+        auth: Object.assign({ persistSession: true, autoRefreshToken: true, storage: window.localStorage }, J.profil ? { storageKey: 'jeymo-test-' + J.profil } : {}),
         realtime: { params: { eventsPerSecond: 5 } }
       })
     : null;

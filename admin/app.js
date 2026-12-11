@@ -194,6 +194,7 @@
     addCat: () => { const n = (f.newcat || '').trim(); if (!n) return J.toast('Nom de catégorie ?', 'err'); run(async () => { await J.q(sb.from('categories').insert({ name: n, position: S.cats.length })); f.newcat = ''; await loadCatalog(); }, 'Catégorie ajoutée'); },
     // paramètres
     setBool: (el) => { const k = el.dataset.k; run(async () => { await J.q(sb.from('settings').update({ [k]: !S.settings[k] }).eq('id', 1)); await loadCatalog(); }, 'Enregistré'); },
+    purgeTest: () => { if (!confirm('Effacer toutes les commandes et réclamations des comptes de test ?')) return; run(async () => { const r = await J.rpc('admin_purge_test'); J.toast(r.commandes + ' commande(s) et ' + r.reclamations + ' réclamation(s) de test effacées'); await Promise.all([loadOrders(), loadTickets()]); }); },
     saveSettings: () => {
       const row = {
         wave_link: (f.wave_link ?? S.settings.wave_link).trim(), om_link: (f.om_link ?? S.settings.om_link).trim(),
@@ -423,7 +424,8 @@
       '<button class="btn btn-g" data-act="saveSettings" style="margin-top:14px"><i class="ph-bold ph-floppy-disk"></i>Enregistrer</button></div>' +
       '<div class="panel"><div class="ph"><h2 class="disp"><i class="ph ph-map-pin"></i>Zones de livraison</h2></div>' + S.zones.map((z) =>
         '<div class="frow"><div class="fl"><b>' + e(z.name) + '</b></div><input class="iprice" type="number" min="0" step="250" value="' + z.fee + '" data-change="zoneFee" data-id="' + z.id + '"><button class="tog' + (z.active ? ' on' : '') + '" data-act="toggleZone" data-id="' + z.id + '" aria-label="Active"></button></div>').join('') +
-      '<div class="frow"><input class="inp" style="flex:1;min-width:0" data-f="zname" placeholder="Nouvelle zone"><input class="iprice" type="number" data-f="zfee" placeholder="Tarif"><button class="btn btn-g" data-act="addZone" aria-label="Ajouter"><i class="ph-bold ph-plus"></i></button></div></div></div>';
+      '<div class="frow"><input class="inp" style="flex:1;min-width:0" data-f="zname" placeholder="Nouvelle zone"><input class="iprice" type="number" data-f="zfee" placeholder="Tarif"><button class="btn btn-g" data-act="addZone" aria-label="Ajouter"><i class="ph-bold ph-plus"></i></button></div></div></div>' +
+      '<div class="panel" style="margin-top:16px"><div class="ph"><h2 class="disp"><i class="ph ph-flask"></i>Données de test</h2></div><p class="muted" style="font-size:13px;margin:0 0 12px">Efface les commandes et réclamations passées avec les comptes de test (Client Test, Livreur Test). Les vraies commandes ne sont pas touchées.</p><button class="btn btn-o" data-act="purgeTest" style="color:var(--red)"><i class="ph ph-trash"></i>Effacer les données de test</button></div>';
   }
 
   function vModal() {

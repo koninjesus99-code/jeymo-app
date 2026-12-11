@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>JeyMo Food — Espace de test</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#1d140e;color:#f4ece4;min-height:100vh}
+  header{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid #ffffff14;flex-wrap:wrap}
+  header img{width:40px;height:40px;border-radius:12px}
+  header h1{font-size:18px;margin:0}
+  header p{margin:2px 0 0;font-size:13px;color:#c9b8a8}
+  .sp{flex:1}
+  .hb{background:#ffffff14;color:#fff;border:0;border-radius:999px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer}
+  .hb.on{background:#F26A1B}
+  .wrap{display:flex;gap:18px;padding:18px 22px;overflow-x:auto;align-items:flex-start}
+  .col{flex:none;display:flex;flex-direction:column;gap:8px}
+  .lab{display:flex;align-items:center;gap:8px}
+  .lab b{font-size:15px}
+  .pill{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px}
+  .acc{font-size:12.5px;color:#c9b8a8;min-height:18px}
+  .acc code{background:#ffffff14;border-radius:6px;padding:1px 6px;color:#fff;cursor:pointer}
+  .tools{margin-left:auto;display:flex;gap:6px}
+  .tools button,.tools a{background:#ffffff14;color:#fff;border:0;border-radius:9px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:none;font-size:15px}
+  .phone{border:10px solid #000;border-radius:34px;overflow:hidden;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.45);transition:width .25s}
+  .phone iframe{display:block;border:0;width:100%;height:100%}
+  aside{flex:none;width:340px;background:#2a1e15;border-radius:20px;padding:16px 18px;max-height:calc(100vh - 110px);overflow:auto}
+  aside h2{font-size:15px;margin:0 0 4px}
+  aside .note{font-size:12.5px;color:#c9b8a8;line-height:1.5;margin:0 0 12px}
+  details{background:#ffffff0a;border-radius:14px;padding:10px 12px;margin-bottom:10px}
+  summary{cursor:pointer;font-weight:700;font-size:14px}
+  ol{margin:8px 0 2px;padding-left:4px;list-style:none;counter-reset:s}
+  li{counter-increment:s;position:relative;display:block;padding:7px 0 7px 30px;font-size:13px;line-height:1.45;border-top:1px solid #ffffff10;cursor:pointer}
+  li::before{content:counter(s);position:absolute;left:0;top:7px;width:20px;height:20px;border-radius:50%;background:#ffffff1c;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  li.done{color:#8f7f71;text-decoration:line-through}
+  li.done::before{content:"✓";background:#4E9E6A;color:#fff}
+  li i{font-style:normal;font-weight:800;padding:0 5px;border-radius:5px;font-size:11px;margin-right:2px}
+  .tc{background:#F26A1B33;color:#ffb27a}.td{background:#3E6EA844;color:#9cc0ec}.ta{background:#ffffff22;color:#fff}
+  .reset{width:100%;margin-top:6px}
+  @media (max-width:900px){aside{width:300px}}
+</style>
+</head>
+<body>
+<header>
+  <img src="food/assets/logo-jeymo.jpg" alt="">
+  <div><h1>JeyMo Food · Espace de test</h1><p>Les 3 applis côte à côte, chacune avec son propre compte. Elles parlent à la vraie base : utilisez les comptes de test.</p></div>
+  <div class="sp"></div>
+  <button class="hb" id="wide">Admin en grand</button>
+  <button class="hb" id="guide">Masquer le guide</button>
+</header>
+<div class="wrap">
+  <aside id="aside">
+    <h2>Scénarios à tester</h2>
+    <p class="note">Touchez une étape pour la cocher. <i class="tc" style="font-style:normal;font-weight:800;padding:0 5px;border-radius:5px;font-size:11px">C</i> Client · <i class="td" style="font-style:normal;font-weight:800;padding:0 5px;border-radius:5px;font-size:11px">L</i> Livreur · <i class="ta" style="font-style:normal;font-weight:800;padding:0 5px;border-radius:5px;font-size:11px">A</i> Admin. Pour un paiement, pas besoin de payer : tapez une fausse référence comme <b>TEST1234</b>.</p>
+    <details open><summary>0. Une commande complète</summary><ol>
+      <li><i class="tc">C</i>Ajoutez un plat au panier, puis Commander</li>
+      <li><i class="tc">C</i>Livraison : la commune et le prix s'affichent (ou choisissez la commune). Payez en <b>Espèces</b></li>
+      <li><i class="ta">A</i>Commandes : En cuisine, attribuez <b>Livreur Test</b>, puis Prête</li>
+      <li><i class="td">L</i>Passez En ligne, puis « Récupérée, je pars »</li>
+      <li><i class="tc">C</i>Le suivi passe à « Livreur en route »</li>
+      <li><i class="td">L</i>Livré, Espèces, « J'ai encaissé », Livrée</li>
+    </ol></details>
+    <details><summary>1. Le client signale un bug</summary><ol>
+      <li><i class="tc">C</i>Menu du compte (rond orange), Aide &amp; réclamations, Nouvelle demande</li>
+      <li><i class="tc">C</i>Choisissez « Bug », décrivez, ajoutez une capture, Envoyer</li>
+      <li><i class="ta">A</i>Réclamations : la demande arrive avec ses détails techniques</li>
+      <li><i class="ta">A</i>Écrivez une réponse, puis Répondre</li>
+      <li><i class="tc">C</i>La réponse s'affiche dans Aide &amp; réclamations</li>
+      <li><i class="ta">A</i>Marquez la demande Résolue</li>
+    </ol></details>
+    <details><summary>2. Payé, mais non reçu</summary><ol>
+      <li><i class="tc">C</i>Nouvelle commande payée par <b>Wave</b>. Sur l'écran de paiement, tapez un numéro, puis « J'ai payé »</li>
+      <li><i class="ta">A</i>Commandes, onglet À vérifier, « Non reçu »</li>
+      <li><i class="tc">C</i>Le suivi affiche « J'ai bien payé, faire vérifier »</li>
+      <li><i class="tc">C</i>Référence TEST1234, numéro, capture, Envoyer : la commande reste en attente</li>
+      <li><i class="ta">A</i>Réclamations, Paiements : comparez, puis « Paiement retrouvé »</li>
+      <li><i class="tc">C</i>La commande passe « confirmée » avec votre réponse</li>
+    </ol></details>
+    <details><summary>3. Espèces prévues, Wave à la livraison</summary><ol>
+      <li><i class="tc">C</i>Nouvelle commande en <b>Espèces</b></li>
+      <li><i class="ta">A</i>En cuisine, Livreur Test, Prête</li>
+      <li><i class="td">L</i>« Récupérée, je pars », puis Livré</li>
+      <li><i class="td">L</i>Choisissez Wave : le QR code et le montant s'affichent</li>
+      <li><i class="td">L</i>Référence TEST1234, Envoyer à la boutique : « Livrée » reste bloqué</li>
+      <li><i class="ta">A</i>La commande indique « déclaré à la livraison », cliquez Paiement reçu</li>
+      <li><i class="td">L</i>Rouvrez Livré : payé, Livrée</li>
+      <li><i class="tc">C</i>Variante : le client choisit « Payer plutôt par mobile » depuis son suivi</li>
+    </ol></details>
+    <details><summary>4. Mot de passe oublié</summary><ol>
+      <li><i class="tc">C</i>Déconnectez-vous, « Mot de passe oublié ? », numéro du Client Test</li>
+      <li><i class="ta">A</i>Comptes &amp; rôles : la demande apparaît, générez un mot de passe provisoire</li>
+      <li><i class="tc">C</i>Connectez-vous avec ce code, puis choisissez un nouveau mot de passe</li>
+    </ol></details>
+    <button class="hb reset" id="resetSteps">Décocher toutes les étapes</button>
+    <p class="note" style="margin-top:12px">Après vos essais : Admin, Paramètres, <b>Effacer les données de test</b>. Les vraies commandes ne sont pas touchées.</p>
+  </aside>
+  <div class="col" data-k="client"><div class="lab"><span class="pill" style="background:#F26A1B33;color:#ffb27a">Client</span><b>JeyMo Food</b><div class="tools"><button title="Recharger" data-r>↻</button><a title="Ouvrir dans un onglet" target="_blank" href="food/?profil=client">↗</a></div></div>
+    <div class="acc">Compte : <code data-copy="0700000001">07 00 00 00 01</code> (Client Test)</div>
+    <div class="phone" style="width:390px;height:780px"><iframe src="food/?profil=client" allow="geolocation; clipboard-write" title="Appli client"></iframe></div></div>
+  <div class="col" data-k="livreur"><div class="lab"><span class="pill" style="background:#3E6EA844;color:#9cc0ec">Livreur</span><b>JeyMo Livreur</b><div class="tools"><button title="Recharger" data-r>↻</button><a title="Ouvrir dans un onglet" target="_blank" href="livreur/?profil=livreur">↗</a></div></div>
+    <div class="acc">Compte : <code data-copy="0700000002">07 00 00 00 02</code> (Livreur Test)</div>
+    <div class="phone" style="width:390px;height:780px"><iframe src="livreur/?profil=livreur" allow="geolocation; clipboard-write" title="Appli livreur"></iframe></div></div>
+  <div class="col" data-k="admin"><div class="lab"><span class="pill" style="background:#ffffff22;color:#fff">Admin</span><b>JeyMo Admin</b><div class="tools"><button title="Recharger" data-r>↻</button><a title="Ouvrir dans un onglet" target="_blank" href="admin/?profil=admin">↗</a></div></div>
+    <div class="acc">Votre compte administrateur</div>
+    <div class="phone" id="adminPhone" style="width:390px;height:780px"><iframe src="admin/?profil=admin" allow="clipboard-write" title="Appli admin"></iframe></div></div>
+</div>
+<script>
+  // étapes cochées (mémorisées sur cet ordinateur)
+  var KEY = 'jeymo_test_steps', done = {};
+  try { done = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  var lis = document.querySelectorAll('aside li');
+  lis.forEach(function (li, i) {
+    if (done[i]) li.classList.add('done');
+    li.addEventListener('click', function () { li.classList.toggle('done'); done[i] = li.classList.contains('done'); try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} });
+  });
+  document.getElementById('resetSteps').onclick = function () { done = {}; lis.forEach(function (l) { l.classList.remove('done'); }); try { localStorage.removeItem(KEY); } catch (e) {} };
+  document.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () { var f = b.closest('.col').querySelector('iframe'); f.src = f.src; }; });
+  document.querySelectorAll('[data-copy]').forEach(function (c) { c.title = 'Copier'; c.onclick = function () { try { navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'copié ✓'; setTimeout(function () { c.textContent = c.dataset.copy.replace(/(\d\d)(?=\d)/g, '$1 '); }, 1200); } catch (e) {} }; });
+  var wide = false;
+  document.getElementById('wide').onclick = function () { wide = !wide; document.getElementById('adminPhone').style.width = wide ? '1000px' : '390px'; this.classList.toggle('on', wide); this.textContent = wide ? 'Admin format téléphone' : 'Admin en grand'; };
+  document.getElementById('guide').onclick = function () { var a = document.getElementById('aside'), h = a.style.display === 'none'; a.style.display = h ? '' : 'none'; this.textContent = h ? 'Masquer le guide' : 'Afficher le guide'; };
+</script>
+</body>
+</html>
