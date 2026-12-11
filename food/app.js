@@ -158,7 +158,9 @@
       } catch (e) { J.toast(J.err(e), 'err'); }
       busy(false);
     },
-    help: () => { S.accOpen = false; openSupport(); },
+    help: () => { S.accOpen = false; if (!S.me) { S.after = 'help'; S.view = 'auth'; return render(); } openSupport(); },
+    toCash: () => { if (!confirm('Payer en espèces à la livraison plutôt que par ' + J.PAY[S.order.pay_method] + ' ?')) return;
+      busy(true); J.rpc('switch_to_mobile', { p_order: S.order.id, p_method: 'cash', p_ref: '' }).then(async () => { S.switchM = null; await refreshOrder(); S.view = 'track'; render(); window.scrollTo(0, 0); J.toast('Vous paierez en espèces à la livraison'); }).catch((e) => J.toast(J.err(e), 'err')).finally(() => busy(false)); },
     report: () => J.report({ kind: S.order && S.view === 'track' ? 'order' : 'bug', order: S.view === 'track' ? S.order : null, app: 'client', view: S.view, onDone: () => (S.view === 'support' ? openSupport() : refreshOrder().then(render)) }),
     verifyPay: () => J.report({ kind: 'payment', order: S.order, app: 'client', view: 'track', onDone: () => refreshOrder().then(render) }),
     repay: () => { S.switchM = null; S.view = 'pay'; render(); window.scrollTo(0, 0); },
@@ -229,8 +231,9 @@
       if (!['delivered', 'cancelled'].includes(S.order.status)) localStorage.setItem('jeymo_current', id);
       S.view = S.order.status === 'awaiting_payment' && S.order.payment_status === 'pending' ? 'pay' : 'track';
       unlive = J.live('order', [{ table: 'orders', filter: 'id=eq.' + id }, { table: 'order_events', filter: 'order_id=eq.' + id }, 'driver_locations', { table: 'tickets', filter: 'order_id=eq.' + id }], async () => {
-        const prev = S.order.status;
+        const prev = S.order.status, prevArr = S.order.arrived_at;
         try { await refreshOrder(); } catch (e) { return; }
+        if (!prevArr && S.order.arrived_at && S.order.status === 'on_the_way') { J.toast('Votre livreur est arrivé !'); J.ding(); }
         if (S.view === 'pay' && !S.switchM && S.order.status !== 'awaiting_payment') S.view = 'track';
         if (prev !== S.order.status) J.toast(J.STATUS[S.order.status].l);
         if (['pay', 'track'].includes(S.view)) render();
@@ -276,8 +279,9 @@
     return '<div class="top"><div class="topin">' +
       '<div class="logo" data-act="back"><img class="m" src="assets/logo-jeymo.jpg" alt="">JeyMo Food</div>' +
       (S.view === 'menu' ? '<div class="search"><i class="ph ph-magnifying-glass"></i><input data-f="query" data-live="query" value="' + e(S.query) + '" placeholder="Rechercher un plat, un gâteau…"></div>' : '') +
+      '<button class="ghost helpbtn" data-act="help" aria-label="Aide et réclamations"><i class="ph ph-lifebuoy"></i><span>Aide</span></button>' +
       (me ? '<div class="accwrap"><button class="accbtn" data-act="acc"><span class="av">' + e(J.initial(me.full_name)) + '</span><span>' + e(me.full_name.split(' ')[0]) + '</span><i class="ph ph-caret-down" style="font-size:12px"></i></button>' +
-        '<div class="accmenu' + (S.accOpen ? ' open' : '') + '"><button data-act="orders"><i class="ph ph-clock-counter-clockwise"></i>Mes commandes</button><button data-act="help"><i class="ph ph-lifebuoy"></i>Aide & réclamations</button><button data-act="chpw"><i class="ph ph-lock-key"></i>Changer mon mot de passe</button><button class="out" data-act="logout"><i class="ph ph-sign-out"></i>Déconnexion</button></div></div>'
+        '<div class="accmenu' + (S.accOpen ? ' open' : '') + '"><button data-act="orders"><i class="ph ph-clock-counter-clockwise"></i>Mes commandes</button><button data-act="help"><i class="ph ph-lifebuoy"></i>Aide & réclamations</button><button data-act="chpw"><i class="ph ph-lock-key"></i>Changer mon mot de passe</button><button class="out" data-act="logout"><i class="ph ph-sign-out"></i>Déconnexion</button>' + (J.appVersion ? '<div class="vers">Version ' + J.verLabel() + '</div>' : '') + '</div></div>'
         : '<button class="ghost" data-act="login"><i class="ph ph-user-circle"></i><span>Connexion</span></button>') +
       '<button class="cartbtn" data-act="cart"><i class="ph-fill ph-basket"></i>' + J.money(subtotal()) + '<span class="badge">' + count() + '</span></button>' +
       '</div></div>';
@@ -400,7 +404,9 @@
       '<input class="sel" data-f="payer" type="tel" inputmode="numeric" placeholder="Numéro qui a payé (10 chiffres)" style="margin-bottom:10px">' +
       '<input class="sel" data-f="ref" placeholder="Identifiant de la transaction' + (S.switchM ? ' (obligatoire)' : ' (facultatif)') + '">' +
       '<button class="btn btn-p" data-act="declare" data-busy style="margin-top:12px">J’ai payé</button></div>' +
-      (S.switchM ? '<button class="btn btn-o" data-act="backTrack" style="margin-top:4px">Finalement, je paie en espèces</button></div>' : '<button class="btn btn-o" data-act="cancel" style="margin-top:4px">Annuler la commande</button></div>');
+      (S.switchM ? '<button class="btn btn-o" data-act="backTrack" style="margin-top:4px">Finalement, je paie en espèces</button></div>' :
+        (S.settings && S.settings.pay_cash && o.mode === 'delivery' ? '<button class="btn btn-o" data-act="toCash" data-busy style="margin-top:4px"><i class="ph ph-money"></i>Payer plutôt en espèces à la livraison</button>' : '') +
+        '<button class="btn btn-o" data-act="cancel" style="margin-top:4px;border:0;color:var(--red)">Annuler la commande</button></div>');
   }
 
   const FLOW = ['received', 'preparing', 'ready', 'on_the_way', 'delivered'];
@@ -420,10 +426,12 @@
       (o.status === 'awaiting_payment' ? '<div class="panel" style="background:var(--cream);border-color:var(--cream)"><p style="margin:0;font-size:13.5px;line-height:1.5">' +
         (o.payment_status === 'failed' ? 'La boutique n’a pas trouvé votre paiement dans son historique ' + J.PAY[o.pay_method] + '.' : 'Merci ! La boutique vérifie votre paiement ' + J.PAY[o.pay_method] + '. Cette page se met à jour toute seule.') + '</p>' +
         (o.payment_status === 'failed' ? '<button class="btn btn-p" data-act="verifyPay" style="margin-top:12px"><i class="ph-bold ph-magnifying-glass"></i>J’ai bien payé, faire vérifier</button><button class="btn btn-o" data-act="repay" style="margin-top:8px;margin-bottom:0">Je n’ai pas payé : payer maintenant</button>' : '') + '</div>' : '') +
+      (o.arrived_at && o.status === 'on_the_way' ? '<div class="panel arrived"><i class="ph-fill ph-hand-waving"></i><div><b>Votre livreur est arrivé !</b><span>Depuis ' + J.time(o.arrived_at) + (o.driver_name ? ' · ' + e(o.driver_name) : '') + '</span></div>' + (o.driver_phone ? '<button class="ico" data-act="call" data-v="' + e(o.driver_phone) + '" aria-label="Appeler le livreur"><i class="ph-fill ph-phone"></i></button>' : '') + '</div>' : '') +
       vTicketsOf(o) +
-      (o.pay_switched && o.payment_status === 'declared' && o.status !== 'delivered' ? '<div class="panel" style="background:#E3F6FF;border-color:#E3F6FF"><p style="margin:0;font-size:13.5px;line-height:1.5"><b>Paiement ' + J.PAY[o.pay_method] + ' déclaré.</b> La boutique le vérifie : le livreur vous remet la commande dès la confirmation.</p></div>' : '') +
+      (o.pay_switched && o.payment_status === 'declared' && o.status !== 'delivered' ? '<div class="panel" style="background:#E3F6FF;border-color:#E3F6FF"><p style="margin:0;font-size:13.5px;line-height:1.5"><b>Paiement ' + J.PAY[o.pay_method] + ' déclaré.</b> La boutique le vérifie : le livreur vous remet la commande dès la confirmation.</p><button class="lnkpw" data-act="toCash" style="text-align:left;padding:0;margin-top:8px">Finalement, je paie en espèces</button></div>' : '') +
+      (o.status === 'awaiting_payment' && o.payment_status === 'failed' && S.settings && S.settings.pay_cash && o.mode === 'delivery' ? '<div class="panel"><h3><i class="ph ph-money"></i>Payer en espèces ?</h3><p class="muted" style="font-size:13px;margin:4px 0 12px">Vous pouvez aussi régler en espèces au livreur.</p><button class="btn btn-o" data-act="toCash" data-busy style="margin:0">Payer en espèces à la livraison</button></div>' : '') +
       (o.pay_method === 'cash' && o.payment_status !== 'paid' && ['received', 'preparing', 'ready', 'on_the_way'].includes(o.status) && S.settings && ((S.settings.pay_wave && S.settings.wave_link) || (S.settings.pay_om && S.settings.om_link)) ?
-        '<div class="panel"><h3><i class="ph ph-device-mobile"></i>Payer plutôt par mobile ?</h3><p class="muted" style="font-size:13px;margin:4px 0 12px">Vous aviez choisi les espèces. Vous pouvez payer maintenant par :</p><div style="display:flex;gap:8px">' +
+        '<div class="panel paymode"><h3><i class="ph ph-wallet"></i>Mode de paiement : espèces</h3><p class="muted" style="font-size:13px;margin:4px 0 12px">Vous préférez payer par mobile ? Changez quand vous voulez, même à l’arrivée du livreur :</p><div style="display:flex;gap:8px">' +
         (S.settings.pay_wave && S.settings.wave_link ? '<button class="btn btn-o" data-act="switchPay" data-v="wave" style="margin:0;flex:1">Wave</button>' : '') + (S.settings.pay_om && S.settings.om_link ? '<button class="btn btn-o" data-act="switchPay" data-v="om" style="margin:0;flex:1">Orange Money</button>' : '') + '</div></div>' : '') +
       (S.order.status === 'on_the_way' && o.mode === 'delivery' ? '<div class="panel" style="padding:10px"><div id="trackmap" class="minimap" style="height:230px"></div>' + (S.driverLoc ? '' : '<p class="muted" style="font-size:12px;margin:8px 4px 0">Position du livreur bientôt disponible…</p>') + '</div>' : '') +
       (o.status !== 'cancelled' ? '<div class="panel"><h3 style="margin-bottom:16px"><i class="ph ph-map-trifold"></i>Suivi en temps réel</h3><div class="tl">' + flow.map((s, i) =>

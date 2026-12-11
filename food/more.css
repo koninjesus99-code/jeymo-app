@@ -45,3 +45,15 @@
 .tkr i{font-size:20px;color:var(--gold-d);flex:none;margin-top:2px}
 .tkr b{font:700 12.5px Sora;display:block}
 .tkr p{margin:3px 0 0;font-size:13.5px;line-height:1.5;white-space:pre-line}
+
+.helpbtn span{font-weight:700}
+@media (max-width:600px){.helpbtn span{display:none}}
+.accmenu .vers{font-size:11px;color:var(--taupe);padding:8px 14px 4px;border-top:1px solid var(--line)}
+.panel.arrived{display:flex;align-items:center;gap:12px;background:#E8F6EC;border-color:#E8F6EC;animation:jpulse 1.6s ease-in-out 3}
+.panel.arrived>i{font-size:30px;color:var(--green)}
+.panel.arrived div{flex:1}
+.panel.arrived b{font:700 15px Sora;display:block}
+.panel.arrived span{font-size:12.5px;color:var(--taupe)}
+.panel.arrived .ico{width:44px;height:44px;border-radius:50%;border:0;background:var(--green);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center}
+.paymode{border:1.5px dashed var(--line2)}
+@keyframes jpulse{50%{transform:scale(1.02)}}

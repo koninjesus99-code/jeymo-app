@@ -233,6 +233,8 @@
   window.addEventListener('unhandledrejection', (ev) => { const r = ev.reason; J.errs.push({ t: new Date().toISOString(), m: String((r && r.message) || r || '').slice(0, 200) }); J.errs = J.errs.slice(-6); });
   J.appVersion = null;
   fetch('manifest.json', { cache: 'no-store' }).then((r) => r.json()).then((m) => { J.appVersion = m.web; }).catch(() => {});
+  J.verLabel = () => { const v = String(J.appVersion || ''); return v.length === 12 ? v.slice(6, 8) + '/' + v.slice(4, 6) + ' ' + v.slice(8, 10) + 'h' + v.slice(10, 12) : v; };
+  J.ding = () => { try { navigator.vibrate && navigator.vibrate([250, 120, 250]); const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.25, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.9); o.start(); o.stop(a.currentTime + 0.9); } catch (e) {} };
   J.KIND = { bug: 'Bug de l’application', payment: 'Paiement', order: 'Ma commande', other: 'Autre' };
   J.TSTATUS = { open: { l: 'Envoyée', c: 't-new' }, in_progress: { l: 'En cours', c: 't-kit' }, resolved: { l: 'Résolue', c: 't-done' } };
 

@@ -3,7 +3,7 @@
   const root = document.getElementById('root');
   if (!J.configured) return J.notConfigured(root);
   const sb = J.sb, e = J.esc;
-  const S = { view: 'loading', tab: 'active', me: null, orders: [], items: {}, pos: null, sheet: null, cash: true, pm: 'cash', st: {}, authTab: 'login', busy: false };
+  const S = { view: 'loading', tab: 'active', me: null, orders: [], items: {}, pos: null, sheet: null, alert: null, cash: true, pm: 'cash', st: {}, authTab: 'login', busy: false };
   const f = {};
   let unlive = null, watchId = null, lastPush = 0, map = null, myMarker = null, known = new Set(), first = true;
 
@@ -19,6 +19,23 @@
     S.orders = orders;
     try { S.st = (await J.q(sb.from('settings').select('pay_wave,pay_om,wave_link,om_link,handover_unconfirmed,support_phone').eq('id', 1)))[0] || {}; } catch (e) {}
     if (S.sheet) S.sheet = orders.find((o) => o.id === S.sheet.id) || null;
+    checkPayChanges(orders);
+  }
+  const pkey = (o) => o.id + ':' + o.pay_method + ':' + o.payment_status + ':' + (o.pay_switched ? 1 : 0);
+  function seenSet() { try { return JSON.parse(localStorage.getItem('jeymo_drv_seen') || '{}'); } catch (e) { return {}; } }
+  function seen(o) { if (!o || !o.id) return; const m = seenSet(); m[o.id] = pkey(o); try { localStorage.setItem('jeymo_drv_seen', JSON.stringify(m)); } catch (e) {} }
+  function checkPayChanges(orders) {
+    const m = seenSet();
+    for (const o of orders) {
+      if (!['received', 'preparing', 'ready', 'on_the_way'].includes(o.status)) continue;
+      if (m[o.id] === undefined) { if (!o.pay_switched) { seen(o); continue; } }
+      if (m[o.id] !== pkey(o) && (o.pay_switched || (m[o.id] || '').endsWith(':1'))) {
+        seen(o);
+        if (!S.sheet) { S.alert = o; J.ding(); }
+        return;
+      }
+      if (m[o.id] !== pkey(o)) seen(o);
+    }
   }
 
   async function boot() {
@@ -68,14 +85,14 @@
     start: (el) => run(async () => { await J.rpc('set_order_status', { p_order: +el.dataset.id, p_status: 'on_the_way' }); await load(); if (!S.me.is_online) { S.me = await J.rpc('set_online', { p_online: true }); startGps(); } }, 'Course démarrée : le client vous suit'),
     deliver: (el) => { const o = S.orders.find((x) => x.id == el.dataset.id); S.sheet = o; S.cash = true; S.pm = 'cash'; delete f.dref; delete f.dpayer; render(); },
     pm: (el) => { S.pm = el.dataset.v; render(); },
-    help: () => J.helpCenter('livreur'),
-    reportOrder: () => J.report({ kind: 'order', order: S.sheet, app: 'livreur', view: 'livraison' }),
+    arrived: (el) => run(async () => { await J.rpc('driver_arrived', { p_order: +el.dataset.id }); await load(); }, 'Le client est prévenu que vous êtes là'),
+    alertOk: () => { S.alert = null; render(); },
     callShop: () => S.st.support_phone && J.open(J.telUrl(S.st.support_phone)),
     openPay: () => J.open(S.pm === 'wave' ? S.st.wave_link : S.st.om_link),
     declareMobile: () => { const o = S.sheet, ref = (f.dref || '').trim(); if (ref.length < 4) return J.toast('Notez l’identifiant de la transaction (reçu du client)', 'err');
       if (f.dpayer && !J.phoneOk(f.dpayer)) return J.toast('Numéro à 10 chiffres', 'err');
-      run(async () => { await J.rpc('switch_to_mobile', { p_order: o.id, p_method: S.pm, p_ref: ref, p_payer_phone: f.dpayer ? J.cleanPhone(f.dpayer) : null }); await load(); }, 'Envoyé à la boutique pour vérification'); },
-    backCash: () => run(async () => { await J.rpc('switch_to_mobile', { p_order: S.sheet.id, p_method: 'cash', p_ref: '' }); S.pm = 'cash'; await load(); }, 'Paiement en espèces'),
+      run(async () => { const r = await J.rpc('switch_to_mobile', { p_order: o.id, p_method: S.pm, p_ref: ref, p_payer_phone: f.dpayer ? J.cleanPhone(f.dpayer) : null }); seen(r); await load(); }, 'Envoyé à la boutique pour vérification'); },
+    backCash: () => run(async () => { const r = await J.rpc('switch_to_mobile', { p_order: S.sheet.id, p_method: 'cash', p_ref: '' }); seen(r); S.pm = 'cash'; await load(); }, 'Paiement en espèces'),
     cashTog: () => { S.cash = !S.cash; render(); },
     closeSheet: () => { S.sheet = null; render(); },
     confirm: () => { const o = S.sheet; run(async () => { await J.rpc('set_order_status', { p_order: o.id, p_status: 'delivered', p_cash: o.pay_method === 'cash' ? S.cash : null }); S.sheet = null; await load(); }, 'Livraison confirmée'); },
@@ -122,7 +139,7 @@
     const cash = done.filter((o) => o.pay_method === 'cash' && o.cash_collected).reduce((a, o) => a + o.total, 0);
     let h = '<div class="hd"><div class="av">' + e(J.initial(me.full_name)) + '</div><div style="min-width:0"><div class="nm">' + e(me.full_name) + '</div><div class="st" style="color:' + (me.is_online ? 'var(--green)' : 'var(--taupe)') + '"><span class="d" style="background:' + (me.is_online ? 'var(--green)' : 'var(--taupe2)') + '"></span>' + (me.is_online ? 'En service' : 'Hors service') + '</div></div>' +
       '<div class="onl"><span>' + (me.is_online ? 'En ligne' : 'Hors ligne') + '</span><button class="tog' + (me.is_online ? ' on' : '') + '" data-act="online" aria-label="En ligne"></button></div>' +
-      '<button class="ico" data-act="help" aria-label="Aide et réclamations" style="width:38px;height:38px"><i class="ph ph-lifebuoy"></i></button><button class="ico" data-act="chpw" aria-label="Changer mon mot de passe" style="width:38px;height:38px"><i class="ph ph-lock-key"></i></button><button class="ico" data-act="logout" aria-label="Déconnexion" style="width:38px;height:38px"><i class="ph ph-sign-out"></i></button></div>' +
+      '<button class="ico" data-act="chpw" aria-label="Changer mon mot de passe" style="width:38px;height:38px"><i class="ph ph-lock-key"></i></button><button class="ico" data-act="logout" aria-label="Déconnexion" style="width:38px;height:38px"><i class="ph ph-sign-out"></i></button></div>' +
       '<div class="strip"><div class="stat"><div class="v">' + active.length + '</div><div class="l">À livrer</div></div><div class="stat"><div class="v">' + done.length + '</div><div class="l">Livrées</div></div><div class="stat"><div class="v">' + J.money(earn) + '</div><div class="l">Livraisons</div></div></div>' +
       (cash ? '<div class="cashbar"><i class="ph-fill ph-money"></i>Espèces encaissées aujourd’hui : <b>' + J.money(cash) + '</b> à remettre à la boutique</div>' : '');
     if (S.tab === 'active') h += '<div id="dmap" class="map lmap"></div>';
@@ -139,14 +156,28 @@
     if (S.sheet) {
       const o = S.sheet;
       h += '<div class="ov show" data-act="closeSheet"></div><div class="sheet open"><div class="grab"></div><div class="big"><i class="ph-fill ph-check-circle"></i></div><h2 class="disp" style="text-align:center;margin:12px 0 4px">Remettre la commande</h2><p class="muted" style="text-align:center;margin:0">' + e(o.code) + ' · ' + e(o.customer_name) + ' · <b>' + J.money(o.total) + '</b></p>' + vPaySheet(o) + '</div>';
-    }
+    } else if (S.alert) h += vAlert(S.alert);
     return '<div class="dvr app-scr"><div class="scr">' + h + '</div></div>';
   }
 
+  function payBlock(o) {
+    const ok = o.payment_status === 'paid', ko = o.payment_status === 'failed';
+    return '<div class="paychg' + (ok ? ' ok' : ko ? ' ko' : '') + '"><i class="ph-fill ' + (ok ? 'ph-seal-check' : ko ? 'ph-warning-circle' : 'ph-swap') + '"></i><div><b>Paiement changé : ' + J.PAY[o.pay_method] + ' (au lieu des espèces)</b><span>' +
+      (ok ? 'Confirmé par la boutique : n’encaissez rien' : ko ? 'Paiement non trouvé : faites vérifier le reçu ou encaissez en espèces' : 'À vérifier par la boutique · attendez la confirmation') + (o.payment_ref ? ' · réf. ' + e(o.payment_ref) : '') + '</span></div></div>';
+  }
+  function vAlert(o) {
+    const ok = o.payment_status === 'paid';
+    const title = !o.pay_switched ? 'Retour au paiement en espèces' : ok ? 'Paiement ' + J.PAY[o.pay_method] + ' confirmé' : o.payment_status === 'failed' ? 'Paiement ' + J.PAY[o.pay_method] + ' non trouvé' : 'Le client paie par ' + J.PAY[o.pay_method];
+    const txt = !o.pay_switched ? 'Encaissez ' + J.money(o.total) + ' en espèces à la livraison.' : ok ? 'La boutique a reçu l’argent. Remettez la commande, n’encaissez rien.' : o.payment_status === 'failed' ? 'La boutique ne trouve pas ce paiement. Demandez au client de vérifier son reçu, ou encaissez en espèces.' : 'Il ne paiera pas en espèces. La boutique vérifie le paiement : attendez sa confirmation avant de remettre la commande.';
+    return '<div class="ov show" data-act="alertOk"></div><div class="sheet open"><div class="grab"></div><div class="big" style="background:' + (ok ? 'var(--green-bg)' : '#E3F6FF') + ';color:' + (ok ? 'var(--green)' : '#1677b3') + '"><i class="ph-fill ' + (ok ? 'ph-seal-check' : 'ph-swap') + '"></i></div>' +
+      '<h2 class="disp" style="text-align:center;margin:12px 0 4px">' + title + '</h2><p class="muted" style="text-align:center;margin:0 0 6px">' + e(o.code) + ' · ' + e(o.customer_name) + ' · <b>' + J.money(o.total) + '</b></p>' +
+      '<p style="text-align:center;font-size:14px;line-height:1.5;margin:10px 4px 0">' + txt + '</p>' + (o.pay_switched && o.payment_ref ? '<p class="muted" style="text-align:center;font-size:12.5px;margin:6px 0 0">Référence : ' + e(o.payment_ref) + '</p>' : '') +
+      '<div class="acts" style="margin-top:18px"><button class="btn btn-done" data-act="alertOk" style="flex:1">J’ai compris</button></div></div>';
+  }
   function vPaySheet(o) {
     const st = S.st || {}, okW = st.pay_wave && st.wave_link, okO = st.pay_om && st.om_link;
     const cancelBtn = '<button class="btn btn-o" data-act="closeSheet" style="background:#fff;border:1px solid var(--line2)">Fermer</button>';
-    const foot = '<button class="lnkpw" data-act="reportOrder">Un problème avec cette commande ?</button>';
+    const foot = '';
     if (o.payment_status === 'paid') return '<div class="pod"><i class="ph-fill ph-seal-check" style="color:var(--green)"></i><b style="color:var(--ink)">Payé par ' + J.PAY[o.pay_method] + '</b><span>Ne rien encaisser</span></div>' +
       '<div class="acts" style="margin-top:18px">' + cancelBtn + '<button class="btn btn-done" data-act="confirm"><i class="ph-fill ph-check"></i>Livrée</button></div>' + foot;
     if (o.pay_switched) {
@@ -181,6 +212,8 @@
       '<div class="meta"><span class="mp"><i class="ph ph-package"></i>' + n + ' article' + (n > 1 ? 's' : '') + '</span>' +
       (paid ? '<span class="mp pay"><i class="ph-fill ph-seal-check"></i>Payé ' + J.PAY[o.pay_method] + '</span>' : o.pay_switched ? '<span class="mp" style="background:#E3F6FF;color:#1677b3"><i class="ph-fill ph-hourglass"></i>' + J.PAY[o.pay_method] + (o.payment_status === 'failed' ? ' non trouvé' : ' à vérifier') + '</span>' : '<span class="mp" style="background:#FBEAE8;color:var(--red)"><i class="ph-fill ph-money"></i>Encaisser ' + J.money(o.total) + '</span>') +
       (o.note ? '<span class="mp">📝 ' + e(o.note) + '</span>' : '') + '</div>' +
+      (o.pay_switched ? payBlock(o) : '') +
+      (o.status === 'on_the_way' ? (o.arrived_at ? '<div class="arrv"><i class="ph-fill ph-hand-waving"></i>Arrivé à ' + J.time(o.arrived_at) + ' · le client est prévenu</div>' : '<button class="btn btn-arr" data-act="arrived" data-id="' + o.id + '"><i class="ph-fill ph-hand-waving"></i>Je suis arrivé</button>') : '') +
       '<div class="acts"><button class="ico call" data-act="call" data-v="' + e(o.customer_phone) + '" aria-label="Appeler"><i class="ph-fill ph-phone"></i></button><button class="ico" data-act="wa" data-v="' + e(o.customer_phone) + '" data-code="' + e(o.code) + '" aria-label="WhatsApp"><i class="ph-fill ph-whatsapp-logo"></i></button>' +
       '<button class="btn btn-nav" data-act="nav" data-id="' + o.id + '"><i class="ph-fill ph-navigation-arrow"></i>Itinéraire</button>' + main + '</div></div>';
   }
